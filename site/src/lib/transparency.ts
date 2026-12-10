@@ -1,6 +1,8 @@
 // QuantaMrkt Transparency Log Library
 // Append-only, hash-chained, publicly auditable log using Web Crypto API (CF Workers compatible)
 
+import { cachedCount } from './db';
+
 // ---- Types ----
 
 export interface TransparencyEntry {
@@ -211,12 +213,16 @@ export async function getLogEntries(
 
   const where = conditions.length > 0 ? 'WHERE ' + conditions.join(' AND ') : '';
 
-  // Count
-  const countResult = await db
-    .prepare(`SELECT COUNT(*) as total FROM transparency_log ${where}`)
-    .bind(...params)
-    .first<{ total: number }>();
-  const total = countResult?.total ?? 0;
+  // Count. Unfiltered: sequence numbers are contiguous from 1 (appendLogEntry
+  // always writes latest + 1, and the column is UNIQUE), so MAX() equals
+  // COUNT(*) while reading a single index row instead of the whole log.
+  const total = await cachedCount(
+    db,
+    where
+      ? `SELECT COUNT(*) as total FROM transparency_log ${where}`
+      : 'SELECT COALESCE(MAX(sequence_number), 0) as total FROM transparency_log',
+    params,
+  );
 
   // Data
   const dataResult = await db

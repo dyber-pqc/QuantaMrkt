@@ -1,9 +1,11 @@
 ---
 import MarketingLayout from '../../layouts/MarketingLayout.astro';
 import { getModels } from '../../lib/db';
+import { annotateLocal, cleanQuery, hitHref, searchHuggingFace } from '../../lib/hf-live';
+import type { HfSearchHit, HfSort } from '../../lib/hf-live';
 
 const db = (Astro.locals as any).runtime?.env?.DB;
-const q = Astro.url.searchParams.get('q') || '';
+const q = (Astro.url.searchParams.get('q') || '').slice(0, 100);
 const sort = Astro.url.searchParams.get('sort') || 'downloads';
 const risk = Astro.url.searchParams.get('risk') || '';
 const category = Astro.url.searchParams.get('category') || '';
@@ -25,6 +27,27 @@ if (db) {
   models = result.models;
   total = result.total;
 }
+
+// Live HuggingFace results for searches. Runs on the first page of a search
+// on the All / Models / Datasets tabs. Served from HF (edge-cached), so it
+// covers every public repo without storing anything in D1.
+const hfQuery = cleanQuery(q);
+const hfKind = category === 'dataset' ? 'dataset' : 'model';
+let hfHits: HfSearchHit[] = [];
+let hfError: string | null = null;
+if (hfQuery && page === 1 && category !== 'tool' && !risk) {
+  const live = await searchHuggingFace({
+    q: hfQuery,
+    kind: hfKind,
+    sort: (sort === 'likes' || sort === 'updated' ? sort : 'downloads') as HfSort,
+    limit: 20,
+    timeoutMs: 2500,
+  });
+  hfError = live.error;
+  const shownSlugs = new Set(models.map((m: any) => m.slug));
+  hfHits = (await annotateLocal(db, live.hits)).filter((h) => !h.local_slug || !shownSlugs.has(h.local_slug));
+}
+const hfSearchUrl = `https://huggingface.co/${hfKind === 'dataset' ? 'datasets' : 'models'}?search=${encodeURIComponent(q)}`;
 
 const sortOptions = [
   { label: 'Most Downloaded', value: 'downloads' },
@@ -280,7 +303,7 @@ function buildUrl(params: Record<string, string>): string {
     ) : (
       <div class="rounded-xl border border-white/5 bg-navy-800 px-5 py-16 text-center">
         <p class="text-sm text-gray-400 mb-1">No {itemLabel} found</p>
-        <p class="text-xs text-gray-600">{q ? `No results for "${q}". Try a different search.` : `${itemLabel.charAt(0).toUpperCase() + itemLabel.slice(1)} will appear here once published.`}</p>
+        <p class="text-xs text-gray-600">{q ? (hfHits.length > 0 ? `Nothing in the registry matches "${q}" yet. See HuggingFace results below.` : `No results for "${q}". Try a different search.`) : `${itemLabel.charAt(0).toUpperCase() + itemLabel.slice(1)} will appear here once published.`}</p>
       </div>
     )}
 
@@ -308,5 +331,67 @@ function buildUrl(params: Record<string, string>): string {
         </div>
       );
     })()}
+
+    <!-- Live HuggingFace results -->
+    {hfQuery && page === 1 && category !== 'tool' && !risk && (
+      <section class="mt-12" aria-labelledby="hf-results-heading">
+        <div class="flex items-end justify-between gap-4 mb-4">
+          <div>
+            <h2 id="hf-results-heading" class="text-lg font-semibold text-gray-100 flex items-center gap-2">
+              <span class="inline-flex items-center rounded-md bg-yellow-500/10 border border-yellow-500/20 px-1.5 py-0.5 text-[10px] font-medium text-yellow-400">HF</span>
+              More on HuggingFace
+            </h2>
+            <p class="text-xs text-gray-500 mt-1">
+              Live results from every public {hfKind === 'dataset' ? 'dataset' : 'model'} on HuggingFace.
+              {hfKind === 'model' && ' Open one for a free HNDL quantum-risk scan.'}
+            </p>
+          </div>
+          <a href={hfSearchUrl} target="_blank" rel="noopener nofollow" class="text-xs text-electric hover:underline whitespace-nowrap">
+            View all on HuggingFace &rarr;
+          </a>
+        </div>
+
+        {hfHits.length > 0 ? (
+          <div class="rounded-xl border border-white/5 bg-navy-800 overflow-hidden divide-y divide-white/[0.04]">
+            {hfHits.map((hit) => {
+              const href = hitHref(hit);
+              const external = href.startsWith('http');
+              return (
+                <a
+                  href={href}
+                  rel={hit.local_slug ? undefined : external ? 'noopener nofollow' : 'nofollow'}
+                  target={external ? '_blank' : undefined}
+                  class="flex items-center gap-4 px-5 py-3.5 hover:bg-white/[0.02] transition-colors group"
+                >
+                  <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-white/5 text-sm font-bold text-gray-400 flex-shrink-0">
+                    {(hit.author || hit.name)[0]?.toUpperCase() || '?'}
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-semibold text-gray-200 group-hover:text-white transition-colors truncate">{hit.id}</span>
+                      {hit.local_slug ? (
+                        <span class="inline-flex items-center rounded-md bg-quantum/10 border border-quantum/20 px-1.5 py-0.5 text-[10px] font-medium text-quantum">In registry</span>
+                      ) : hit.kind === 'model' ? (
+                        <span class="inline-flex items-center rounded-md bg-white/5 border border-white/10 px-1.5 py-0.5 text-[10px] font-medium text-gray-400">Scan HNDL risk</span>
+                      ) : null}
+                    </div>
+                    {hit.pipeline_tag && <span class="text-[11px] text-gray-500">{hit.pipeline_tag}</span>}
+                  </div>
+                  <div class="hidden sm:flex items-center gap-3 flex-shrink-0 text-[11px] text-gray-500">
+                    <span title="Downloads">&darr; {formatDownloads(hit.downloads)}</span>
+                    <span title="Likes">&hearts; {hit.likes.toLocaleString()}</span>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        ) : (
+          <div class="rounded-xl border border-white/5 bg-navy-800 px-5 py-8 text-center text-xs text-gray-500">
+            {hfError ? `${hfError}. ` : `No HuggingFace ${hfKind === 'dataset' ? 'datasets' : 'models'} match "${hfQuery}". `}
+            <a href={hfSearchUrl} target="_blank" rel="noopener nofollow" class="text-electric hover:underline">Search on HuggingFace</a>
+          </div>
+        )}
+      </section>
+    )}
   </div>
 </MarketingLayout>

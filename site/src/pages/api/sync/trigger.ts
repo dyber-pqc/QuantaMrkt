@@ -24,7 +24,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const db = (locals as any).runtime.env.DB as D1Database;
 
     // Run sync
-    const result = await syncHuggingFaceModels(db, 30);
+    const result = await syncHuggingFaceModels(db);
 
     // Create a new block from any new transparency log entries
     try {
