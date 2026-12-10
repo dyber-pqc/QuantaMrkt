@@ -43,6 +43,17 @@ FORCE = os.environ.get("FORCE_REGENERATE", "false").lower() == "true"
 
 
 def main() -> None:
+    # Retired. Signing now happens inside the Cloudflare Worker
+    # (site/src/lib/pqc-signer.ts) and the private key is a Worker secret, so
+    # CI can no longer fetch it. Generating and pushing a fresh keypair here
+    # is what overwrote the published key in the past, so stop instead.
+    print(
+        "pqc-sign is retired: models and blocks are signed inside the Worker "
+        "(site/src/lib/pqc-signer.ts). Nothing to do.",
+        flush=True,
+    )
+    sys.exit(1)
+
     if not CRON_SECRET:
         print("ERROR: CRON_SECRET not set — cannot use platform keystore", flush=True)
         sys.exit(1)

@@ -5,6 +5,8 @@ import type { SSRManifest } from 'astro';
 import { App } from 'astro/app';
 import { handle } from '@astrojs/cloudflare/handler';
 import { runScheduledSync } from './lib/scheduled-sync';
+import { configurePqcSigner } from './lib/pqc-signer';
+import type { PqcSignerEnv } from './lib/pqc-signer';
 import type { ScheduledSyncEnv } from './lib/scheduled-sync';
 
 export function createExports(manifest: SSRManifest) {
@@ -12,9 +14,11 @@ export function createExports(manifest: SSRManifest) {
   return {
     default: {
       async fetch(request: Request, env: any, ctx: ExecutionContext) {
+        configurePqcSigner(env);
         return handle(manifest, app, request as any, env, ctx as any);
       },
-      async scheduled(_controller: ScheduledController, env: ScheduledSyncEnv, ctx: ExecutionContext) {
+      async scheduled(_controller: ScheduledController, env: ScheduledSyncEnv & PqcSignerEnv, ctx: ExecutionContext) {
+        configurePqcSigner(env);
         ctx.waitUntil(
           runScheduledSync(env, 'cron').then(
             (r) => console.log('scheduled sync', JSON.stringify(r)),

@@ -1,10 +1,23 @@
 // Real ML-DSA-87 (FIPS 204) signing for the registry and the block chain.
 //
-// Uses the platform keypair already stored in platform_config (written there
-// by the original liboqs signing job, see /api/internal/platform-keys), so
-// signatures made here verify with the same published public key as the 345
-// liboqs signatures made before. Compatibility with liboqs was checked by
-// verifying existing liboqs signatures with this library.
+// Keys:
+//   public key   platform_config.ml_dsa_87_public_key (published at
+//                /.well-known/pqc-public-key)
+//   private key  Worker secrets, hex. An ML-DSA-87 private key is 9,792 hex
+//                chars and a secret holds at most ~5 kB, so it is split in
+//                two: PQC_SIGNING_KEY_1 + PQC_SIGNING_KEY_2 (concatenated).
+//                Secrets are encrypted at rest by Cloudflare and cannot be
+//                read back through the API or dashboard. Never stored in D1.
+// The keypair is the one the original liboqs signing job used, so signatures
+// made here verify with the same published key. Compatibility with liboqs was
+// checked by verifying existing liboqs signatures with this library.
+//
+// Rotating the key: generate a new ML-DSA-87 keypair offline, then
+//   wrangler secret put PQC_SIGNING_KEY_1          (first 4,896 hex chars)
+//   wrangler secret put PQC_SIGNING_KEY_2          (the rest)
+//   UPDATE platform_config SET value = '<new public key hex>'
+//     WHERE key = 'ml_dsa_87_public_key';
+// Older signatures keep verifying because each row stores public_key_hex.
 //
 // Message formats (both hashed with SHA3-256, the 32-byte digest is signed):
 //   model/dataset:  Python json.dumps({"files": [...], "slug", "version"},
@@ -121,28 +134,48 @@ export interface ModelSignature {
   public_key_hex: string;
 }
 
+let signingKeyHex: string | undefined;
+
+export interface PqcSignerEnv {
+  PQC_SIGNING_KEY_1?: string;
+  PQC_SIGNING_KEY_2?: string;
+}
+
+/** Hand the Worker's secrets to the signer. Called by the Worker entry
+ *  (src/worker.ts) on every fetch and scheduled event. */
+export function configurePqcSigner(env: PqcSignerEnv | undefined): void {
+  const a = env?.PQC_SIGNING_KEY_1?.trim();
+  const b = env?.PQC_SIGNING_KEY_2?.trim();
+  const key = a && b ? a + b : undefined;
+  if (key !== signingKeyHex) {
+    signingKeyHex = key;
+    cached = null;
+  }
+}
+
 let cached: { signer: PlatformSigner; expires: number } | null = null;
 const SIGNER_TTL_MS = 10 * 60 * 1000;
 
 /**
- * Load the platform keypair from D1. Returns null (never a fake signer) when
- * no key is configured or the private key does not match the published
- * public key, so callers store no signature rather than a bogus one.
+ * Build the platform signer from the PQC_SIGNING_KEY_1/_2 secrets and the published
+ * public key. Returns null (never a fake signer) when either is missing or
+ * the private key does not match the published public key, so callers store
+ * no signature rather than a bogus one.
  */
 export async function getPlatformSigner(db: D1Database): Promise<PlatformSigner | null> {
   if (cached && cached.expires > Date.now()) return cached.signer;
 
-  const rows = await db
-    .prepare(
-      `SELECT key, value FROM platform_config
-        WHERE key IN ('ml_dsa_87_public_key', 'ml_dsa_87_private_key')`,
-    )
-    .all<{ key: string; value: string }>();
-  const map = new Map((rows.results ?? []).map((r) => [r.key, r.value.trim()]));
-  const pkHex = map.get('ml_dsa_87_public_key');
-  const skHex = map.get('ml_dsa_87_private_key');
-  if (!pkHex || !skHex) {
-    console.error('pqc-signer: platform keypair not configured');
+  const skHex = signingKeyHex;
+  if (!skHex) {
+    console.error('pqc-signer: PQC_SIGNING_KEY_1/_2 secrets not set');
+    return null;
+  }
+  const row = await db
+    .prepare(`SELECT value FROM platform_config WHERE key = 'ml_dsa_87_public_key'`)
+    .first<{ value: string }>();
+  const pkHex = row?.value?.trim();
+  if (!pkHex) {
+    console.error('pqc-signer: no published public key in platform_config');
     return null;
   }
 
