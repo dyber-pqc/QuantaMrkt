@@ -20,6 +20,12 @@ export const GET: APIRoute = async ({ locals }) => {
         timestamp: latest.timestamp,
         entries_count: latest.entries_count,
       } : null,
+      signatures: {
+        algorithm: 'ML-DSA-87',
+        valid: verification.signatures_valid ?? 0,
+        missing: verification.signatures_missing ?? 0,
+        public_key_url: '/.well-known/pqc-public-key',
+      },
       errors: verification.errors,
     });
   } catch (err: any) {

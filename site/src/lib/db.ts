@@ -317,7 +317,14 @@ export async function createVersion(
     manifestHash: string;
     r2ManifestKey?: string;
     files: { filename: string; hash: string; size: number }[];
-    signatures: { signerDid: string; algorithm: string; signatureHex: string; attestationType?: string }[];
+    signatures: {
+      signerDid: string;
+      algorithm: string;
+      signatureHex: string;
+      attestationType?: string;
+      messageHash?: string | null;
+      publicKeyHex?: string | null;
+    }[];
   },
 ): Promise<ModelVersion> {
   const fileCount = data.files.length;
@@ -346,10 +353,13 @@ export async function createVersion(
   const sigStmts = data.signatures.map((s) =>
     db
       .prepare(
-        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at)
-         VALUES (?, ?, ?, ?, ?, datetime('now'))`,
+        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at, message_hash, public_key_hex)
+         VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?)`,
       )
-      .bind(version.id, s.signerDid, s.algorithm, s.signatureHex, s.attestationType ?? null),
+      .bind(
+        version.id, s.signerDid, s.algorithm, s.signatureHex, s.attestationType ?? null,
+        s.messageHash ?? null, s.publicKeyHex ?? null,
+      ),
   );
 
   const batchStmts = [...fileStmts, ...sigStmts];

@@ -54,6 +54,7 @@ function sigRoleLabel(type: string | null): string {
     case 'creator': return 'Creator';
     case 'auditor': return 'Auditor';
     case 'registry': return 'Registry';
+    case 'legacy_unpublished_key': return 'Legacy (signing key not published, unverifiable)';
     default: return type || 'Signer';
   }
 }

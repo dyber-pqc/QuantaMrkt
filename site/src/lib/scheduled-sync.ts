@@ -3,16 +3,23 @@
 //
 //  1. Sync top HuggingFace models (rotating categories)
 //  2. Sync top HuggingFace datasets
-//  3. Mint a chain block once 5+ log entries are pending
-//  4. Log the run itself to the transparency log
+//  3. Give unsigned models a real ML-DSA-87 signature, and re-sign blocks
+//     that still carry pre-2026-12 placeholder signatures (bounded per run)
+//  4. Mint a chain block once 5+ log entries are pending
+//  5. Log the run itself to the transparency log
 
 import { syncHuggingFaceModels, syncHuggingFaceDatasets } from './hf-sync';
-import { createBlock } from './pqc-chain';
+import { createBlock, resignLegacyBlocks } from './pqc-chain';
+import { signUnsignedModels } from './pqc-backfill';
 import { appendLogEntry } from './transparency';
 
 export interface ScheduledSyncEnv {
   DB: D1Database;
   HF_MAX_MODELS?: string;
+  /** Models to sign per run (default 300). ~1 ms CPU each. */
+  PQC_MODELS_PER_RUN?: string;
+  /** Legacy blocks to re-sign per run (default 500). */
+  PQC_BLOCKS_PER_RUN?: string;
 }
 
 export async function runScheduledSync(env: ScheduledSyncEnv, trigger: 'cron' | 'http' = 'http') {
@@ -23,6 +30,7 @@ export async function runScheduledSync(env: ScheduledSyncEnv, trigger: 'cron' | 
     trigger,
     models: null,
     datasets: null,
+    pqc: null,
     block: null,
     duration_ms: 0,
   };
@@ -39,6 +47,14 @@ export async function runScheduledSync(env: ScheduledSyncEnv, trigger: 'cron' | 
     results.datasets = await syncHuggingFaceDatasets(db);
   } catch (err: any) {
     results.datasets = { error: err.message };
+  }
+
+  try {
+    const models = await signUnsignedModels(db, Number(env.PQC_MODELS_PER_RUN ?? 300));
+    const blocks_resigned = await resignLegacyBlocks(db, Number(env.PQC_BLOCKS_PER_RUN ?? 500));
+    results.pqc = { models_signed: models.signed, more_remaining: models.more_remaining, blocks_resigned, error: models.error };
+  } catch (err: any) {
+    results.pqc = { error: err.message };
   }
 
   try {
@@ -76,6 +92,8 @@ export async function runScheduledSync(env: ScheduledSyncEnv, trigger: 'cron' | 
       models_updated: results.models?.updated ?? 0,
       datasets_created: results.datasets?.created ?? 0,
       datasets_updated: results.datasets?.updated ?? 0,
+      pqc_models_signed: results.pqc?.models_signed ?? 0,
+      pqc_blocks_resigned: results.pqc?.blocks_resigned ?? 0,
       duration_ms: results.duration_ms,
       block_minted: results.block?.minted ?? false,
     },

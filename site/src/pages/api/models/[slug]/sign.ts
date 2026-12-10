@@ -83,10 +83,10 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
 
     await db
       .prepare(
-        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at, message_hash, public_key_hex)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(versionId, signer_did, algorithm, signature_hex, attestation_type, now)
+      .bind(versionId, signer_did, algorithm, signature_hex, attestation_type, now, message_hash || null, public_key_hex || null)
       .run();
 
     // -- Mark model as verified ---------------------------------------------

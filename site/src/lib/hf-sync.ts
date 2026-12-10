@@ -2,6 +2,8 @@
 // Fetches top models from HuggingFace API and syncs them into QuantaMrkt D1
 
 import { sha256, appendLogEntry } from './transparency';
+import { getPlatformSigner } from './pqc-signer';
+import type { ModelSignature, PlatformSigner } from './pqc-signer';
 
 // ---- Types ----
 
@@ -363,9 +365,11 @@ export async function syncHuggingFaceModels(
     .sort((a, b) => (b.downloads || 0) - (a.downloads || 0))
     .slice(0, Math.min(MAX_NEW_MODELS_PER_RUN, room));
 
+  const signer = newOnes.length > 0 ? await getPlatformSigner(db) : null;
+  if (newOnes.length > 0 && !signer) result.errors.push('PQC signer unavailable: new models stored unsigned');
   for (const hfModel of newOnes) {
     try {
-      await insertModel(db, hfModel, result);
+      await insertModel(db, hfModel, result, signer);
     } catch (err: any) {
       result.errors.push(`Error syncing ${hfModel.id}: ${err.message}`);
     }
@@ -413,9 +417,11 @@ export async function syncHuggingFaceDatasets(db: D1Database): Promise<SyncResul
   }
 
   const newOnes = fetched.filter((d) => !existing.has(d.id)).slice(0, MAX_NEW_DATASETS_PER_RUN);
+  const signer = newOnes.length > 0 ? await getPlatformSigner(db) : null;
+  if (newOnes.length > 0 && !signer) result.errors.push('PQC signer unavailable: new datasets stored unsigned');
   for (const ds of newOnes) {
     try {
-      await insertDataset(db, ds, result);
+      await insertDataset(db, ds, result, signer);
     } catch (err: any) {
       result.errors.push(`Error syncing ${ds.id}: ${err.message}`);
     }
@@ -425,7 +431,12 @@ export async function syncHuggingFaceDatasets(db: D1Database): Promise<SyncResul
 }
 
 /** Insert one dataset: 1 batch + transparency log entry. */
-async function insertDataset(db: D1Database, hfDs: any, result: SyncResult): Promise<void> {
+async function insertDataset(
+  db: D1Database,
+  hfDs: any,
+  result: SyncResult,
+  signer: PlatformSigner | null,
+): Promise<void> {
   const repoId = hfDs.id as string;
   const slug = repoId.replace(/\//g, '--').toLowerCase();
   const [author, ...nameParts] = repoId.split('/');
@@ -435,17 +446,17 @@ async function insertDataset(db: D1Database, hfDs: any, result: SyncResult): Pro
   const license = hfDs.cardData?.license || hfDs.license || null;
 
   const manifestHash = await sha256(`dataset:${repoId}|${new Date().toISOString()}`);
-  const sigHex = await sha256(`registry:dataset:${slug}:${manifestHash}:ml-dsa-65`);
+  const sig = signer ? signer.signModel(slug, 'v1.0.0', []) : null;
 
-  await db.batch([
+  const stmts: D1PreparedStatement[] = [
     db
       .prepare(
         `INSERT INTO models (slug, name, author, description, tags, license, framework, parameters, downloads, likes, verified, category, source_url, source_platform, hf_repo_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, 0, 'dataset', ?, 'huggingface', ?, datetime('now'), datetime('now'))`,
+         VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, 'dataset', ?, 'huggingface', ?, datetime('now'), datetime('now'))`,
       )
       .bind(
         slug, datasetName, author, description, JSON.stringify(tags), license,
-        hfDs.downloads || 0, hfDs.likes || 0,
+        hfDs.downloads || 0, hfDs.likes || 0, sig ? 1 : 0,
         `https://huggingface.co/datasets/${repoId}`, repoId,
       ),
     db
@@ -454,13 +465,9 @@ async function insertDataset(db: D1Database, hfDs: any, result: SyncResult): Pro
          VALUES (${MODEL_ID_BY_SLUG}, 'v1.0.0', ?, 0, 0, ?, datetime('now'))`,
       )
       .bind(slug, manifestHash, `manifests/datasets/${slug}/v1.0.0.json`),
-    db
-      .prepare(
-        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at)
-         VALUES (${VERSION_ID_BY_SLUG}, 'did:quantamrkt:registry:shield-v1', 'ML-DSA-65', ?, 'registry', datetime('now'))`,
-      )
-      .bind(slug, sigHex),
-  ]);
+  ];
+  if (sig) stmts.push(insertSignatureStmt(db, slug, sig));
+  await db.batch(stmts);
 
   await appendLogEntry(db, {
     action: 'dataset:submitted',
@@ -483,6 +490,16 @@ async function insertDataset(db: D1Database, hfDs: any, result: SyncResult): Pro
 const MODEL_ID_BY_SLUG = '(SELECT id FROM models WHERE slug = ?)';
 const VERSION_ID_BY_SLUG = `(SELECT mv.id FROM model_versions mv JOIN models m ON m.id = mv.model_id
    WHERE m.slug = ? AND mv.version = 'v1.0.0')`;
+
+/** INSERT for a real platform signature on the slug's v1.0.0 version. */
+function insertSignatureStmt(db: D1Database, slug: string, sig: ModelSignature): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at, message_hash, public_key_hex)
+       VALUES (${VERSION_ID_BY_SLUG}, ?, ?, ?, ?, datetime('now'), ?, ?)`,
+    )
+    .bind(slug, sig.signer_did, sig.algorithm, sig.signature_hex, sig.attestation_type, sig.message_hash, sig.public_key_hex);
+}
 
 /** Same scoring the registry has always used for synced models. */
 export function assessHndl(totalSize: number, downloads: number, pipelineTag: string | null, license: string | null) {
@@ -517,7 +534,12 @@ export function assessHndl(totalSize: number, downloads: number, pipelineTag: st
 }
 
 /** Insert one new model: 1 HF request, 1 batch, 1 transparency log entry. */
-async function insertModel(db: D1Database, hfModel: HFModelSummary, result: SyncResult): Promise<void> {
+async function insertModel(
+  db: D1Database,
+  hfModel: HFModelSummary,
+  result: SyncResult,
+  signer: PlatformSigner | null,
+): Promise<void> {
   const repoId = hfModel.id;
   const slug = repoId.replace(/\//g, '--').toLowerCase();
 
@@ -545,19 +567,19 @@ async function insertModel(db: D1Database, hfModel: HFModelSummary, result: Sync
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
 
   const manifestHash = await sha256(`${repoId}|${new Date().toISOString()}|${files.map((f) => f.hash).join('|')}`);
-  // PQC registry signature (stub, unchanged)
-  const signatureHex = await sha256(`registry:${slug}:${manifestHash}` + ':ml-dsa-65');
+  // Real ML-DSA-87 registry signature over the canonical file manifest
+  const sig = signer ? signer.signModel(slug, 'v1.0.0', files) : null;
   const hndl = assessHndl(totalSize, downloads, pipelineTag, typeof license === 'string' ? license : null);
 
   const stmts: D1PreparedStatement[] = [
     db
       .prepare(
         `INSERT INTO models (slug, name, author, description, tags, license, framework, parameters, downloads, likes, verified, category, source_url, source_platform, hf_repo_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, 'model', ?, 'huggingface', ?, datetime('now'), datetime('now'))`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, 'model', ?, 'huggingface', ?, datetime('now'), datetime('now'))`,
       )
       .bind(
         slug, modelName, author, description, JSON.stringify(tags), license,
-        pipelineTag, downloads, likes, `https://huggingface.co/${repoId}`, repoId,
+        pipelineTag, downloads, likes, sig ? 1 : 0, `https://huggingface.co/${repoId}`, repoId,
       ),
     db
       .prepare(
@@ -565,12 +587,6 @@ async function insertModel(db: D1Database, hfModel: HFModelSummary, result: Sync
          VALUES (${MODEL_ID_BY_SLUG}, 'v1.0.0', ?, ?, ?, ?, datetime('now'))`,
       )
       .bind(slug, manifestHash, files.length, totalSize, `manifests/${slug}/v1.0.0.json`),
-    db
-      .prepare(
-        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at)
-         VALUES (${VERSION_ID_BY_SLUG}, 'did:quantamrkt:registry:shield-v1', 'ML-DSA-65', ?, 'registry', datetime('now'))`,
-      )
-      .bind(slug, signatureHex),
     db
       .prepare(
         `INSERT INTO hndl_assessments (model_id, risk_level, risk_score, shelf_life_years, sensitivity, recommendation, assessed_at)
@@ -592,6 +608,9 @@ async function insertModel(db: D1Database, hfModel: HFModelSummary, result: Sync
         .bind(JSON.stringify(files), slug),
     );
   }
+
+  // Signature last: its version_id subselect needs the version row above
+  if (sig) stmts.push(insertSignatureStmt(db, slug, sig));
 
   // One transaction: either the whole model lands or none of it does
   await db.batch(stmts);

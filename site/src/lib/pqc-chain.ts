@@ -3,6 +3,7 @@
 // Not a full consensus blockchain — a verifiable, hash-chained block structure
 
 import { sha256 } from './transparency';
+import { getPlatformPublicKey, getPlatformSigner, verifyBlockSignature, ML_DSA_87_SIG_HEX_LEN } from './pqc-signer';
 
 // ---- Types ----
 
@@ -26,6 +27,10 @@ export interface ChainVerification {
   first_invalid?: number;
   latest_block?: number;
   errors: string[];
+  /** Blocks carrying a valid ML-DSA-87 signature by the platform key. */
+  signatures_valid?: number;
+  /** Blocks with no real signature yet (pre-2026-12 stubs awaiting re-signing). */
+  signatures_missing?: number;
 }
 
 const SIGNER_DID = 'did:web:quantamrkt.com:chain:authority';
@@ -71,12 +76,42 @@ async function computeBlockHash(
   return sha256(data);
 }
 
-// ---- Stub ML-DSA Signature ----
+// ---- ML-DSA-87 Block Signature ----
 
-async function signBlockHash(blockHash: string): Promise<string> {
-  // Stub: in production this would use ML-DSA-87 signing with a platform private key
-  // For now, produce a deterministic pseudo-signature
-  return sha256(`ml-dsa-87:sign:${SIGNER_DID}:${blockHash}`);
+/** Real ML-DSA-87 signature over the 32-byte block hash, or null if the
+ *  platform key is unavailable (never a placeholder). */
+async function signBlockHash(db: D1Database, blockHash: string): Promise<string | null> {
+  const signer = await getPlatformSigner(db);
+  return signer ? signer.signBlockHash(blockHash) : null;
+}
+
+/**
+ * Replace legacy placeholder signatures (64-char SHA-256 stubs written before
+ * real signing existed) with real ML-DSA-87 signatures. The block hash itself
+ * is unchanged, so the hash chain and Merkle roots are unaffected.
+ */
+export async function resignLegacyBlocks(db: D1Database, limit: number): Promise<number> {
+  if (limit <= 0) return 0;
+  const signer = await getPlatformSigner(db);
+  if (!signer) return 0;
+  const rows = await db
+    .prepare(
+      `SELECT id, block_hash FROM chain_blocks
+       WHERE signature IS NULL OR LENGTH(signature) != ?
+       ORDER BY block_number ASC LIMIT ?`,
+    )
+    .bind(ML_DSA_87_SIG_HEX_LEN, limit)
+    .all<{ id: number; block_hash: string }>();
+  const blocks = rows.results ?? [];
+  if (blocks.length === 0) return 0;
+  await db.batch(
+    blocks.map((b) =>
+      db
+        .prepare('UPDATE chain_blocks SET signature = ?, signer_did = ? WHERE id = ?')
+        .bind(signer.signBlockHash(b.block_hash), SIGNER_DID, b.id),
+    ),
+  );
+  return blocks.length;
 }
 
 // ---- Core Functions ----
@@ -96,7 +131,7 @@ export async function createGenesisBlock(db: D1Database): Promise<Block> {
   const previousBlockHash = '0000000000000000000000000000000000000000000000000000000000000000';
   const merkleRoot = await sha256('genesis:quantamrkt:pqc-chain');
   const blockHash = await computeBlockHash(0, previousBlockHash, merkleRoot, timestamp);
-  const signature = await signBlockHash(blockHash);
+  const signature = await signBlockHash(db, blockHash);
 
   const result = await db
     .prepare(
@@ -144,7 +179,7 @@ export async function createBlock(db: D1Database): Promise<Block | null> {
   const entryRangeEnd = rows[rows.length - 1].sequence_number;
 
   const blockHash = await computeBlockHash(blockNumber, previousBlockHash, merkleRoot, timestamp);
-  const signature = await signBlockHash(blockHash);
+  const signature = await signBlockHash(db, blockHash);
 
   const result = await db
     .prepare(
@@ -185,7 +220,9 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
   // The chain is append-only, so a result computed for the same tip block
   // is still correct. Skip re-reading the whole log on repeat views.
   const tip = blocks[blocks.length - 1];
-  const memoKey = `${blocks.length}:${tip.block_hash}`;
+  // Include signature lengths so re-signing legacy blocks invalidates the memo
+  const sigChars = blocks.reduce((n, b) => n + (b.signature?.length ?? 0), 0);
+  const memoKey = `${blocks.length}:${tip.block_hash}:${sigChars}`;
   if (verifyMemo && verifyMemo.key === memoKey && verifyMemo.expires > Date.now()) {
     return verifyMemo.result;
   }
@@ -198,6 +235,10 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
     .all<{ sequence_number: number; payload_hash: string }>();
   const hashBySeq = new Map<number, string>();
   for (const r of entryRows.results ?? []) hashBySeq.set(r.sequence_number, r.payload_hash);
+
+  const publicKey = await getPlatformPublicKey(db);
+  let signaturesValid = 0;
+  let signaturesMissing = 0;
 
   const errors: string[] = [];
 
@@ -253,6 +294,26 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
       };
     }
 
+    // Verify the ML-DSA-87 signature. Legacy placeholder signatures (not
+    // ML-DSA length) are counted as missing until re-signed; a signature of
+    // ML-DSA length that fails verification is a real error.
+    if (!block.signature || block.signature.length !== ML_DSA_87_SIG_HEX_LEN) {
+      signaturesMissing++;
+    } else if (publicKey && verifyBlockSignature(block.block_hash, block.signature, publicKey)) {
+      signaturesValid++;
+    } else {
+      errors.push(`Block ${block.block_number}: ML-DSA-87 signature does not verify`);
+      return {
+        valid: false,
+        blocks_checked: i,
+        first_invalid: block.block_number,
+        latest_block: blocks[blocks.length - 1].block_number,
+        errors,
+        signatures_valid: signaturesValid,
+        signatures_missing: signaturesMissing,
+      };
+    }
+
     // Verify Merkle root for non-genesis blocks
     if (block.block_number > 0 && block.entries_count > 0) {
       const entryHashes: string[] = [];
@@ -282,6 +343,8 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
     blocks_checked: blocks.length,
     latest_block: tip.block_number,
     errors: [],
+    signatures_valid: signaturesValid,
+    signatures_missing: signaturesMissing,
   };
   verifyMemo = { key: memoKey, expires: Date.now() + VERIFY_MEMO_TTL_MS, result };
   return result;
