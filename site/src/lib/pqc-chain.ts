@@ -182,6 +182,23 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
     return { valid: true, blocks_checked: 0, errors: [] };
   }
 
+  // The chain is append-only, so a result computed for the same tip block
+  // is still correct. Skip re-reading the whole log on repeat views.
+  const tip = blocks[blocks.length - 1];
+  const memoKey = `${blocks.length}:${tip.block_hash}`;
+  if (verifyMemo && verifyMemo.key === memoKey && verifyMemo.expires > Date.now()) {
+    return verifyMemo.result;
+  }
+
+  // Load every log entry hash in ONE query. Fetching per block meant one D1
+  // query per block, which took ~90 s at 900 blocks and would hit the
+  // Workers limit of 1,000 queries per request.
+  const entryRows = await db
+    .prepare('SELECT sequence_number, payload_hash FROM transparency_log ORDER BY sequence_number ASC')
+    .all<{ sequence_number: number; payload_hash: string }>();
+  const hashBySeq = new Map<number, string>();
+  for (const r of entryRows.results ?? []) hashBySeq.set(r.sequence_number, r.payload_hash);
+
   const errors: string[] = [];
 
   for (let i = 0; i < blocks.length; i++) {
@@ -238,14 +255,11 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
 
     // Verify Merkle root for non-genesis blocks
     if (block.block_number > 0 && block.entries_count > 0) {
-      const entriesResult = await db
-        .prepare(
-          'SELECT payload_hash FROM transparency_log WHERE sequence_number >= ? AND sequence_number <= ? ORDER BY sequence_number ASC',
-        )
-        .bind(block.entry_range_start, block.entry_range_end)
-        .all<{ payload_hash: string }>();
-
-      const entryHashes = (entriesResult.results ?? []).map((r) => r.payload_hash);
+      const entryHashes: string[] = [];
+      for (let seq = block.entry_range_start; seq <= block.entry_range_end; seq++) {
+        const h = hashBySeq.get(seq);
+        if (h !== undefined) entryHashes.push(h);
+      }
       const expectedMerkle = await computeMerkleRoot(entryHashes);
 
       if (block.merkle_root !== expectedMerkle) {
@@ -263,13 +277,18 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
     }
   }
 
-  return {
+  const result: ChainVerification = {
     valid: true,
     blocks_checked: blocks.length,
-    latest_block: blocks[blocks.length - 1].block_number,
+    latest_block: tip.block_number,
     errors: [],
   };
+  verifyMemo = { key: memoKey, expires: Date.now() + VERIFY_MEMO_TTL_MS, result };
+  return result;
 }
+
+const VERIFY_MEMO_TTL_MS = 10 * 60 * 1000;
+let verifyMemo: { key: string; expires: number; result: ChainVerification } | null = null;
 
 /** Get a block by number */
 export async function getBlock(db: D1Database, blockNumber: number): Promise<Block | null> {
