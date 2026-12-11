@@ -53,6 +53,12 @@ const LOCK_KEY = 'file_verify_lock';
 const LEASE_MS = 3 * 60 * 1000;
 const LEASE_RENEW_MS = 45 * 1000;
 const MB = 1024 ** 2;
+// Date.now() in a Worker only advances when the Worker does I/O, and reading
+// a download that is already buffered doesn't count: on a slow machine the
+// clock lagged the real time by up to a whole checkpoint (~100 s), so a run
+// overshot its deadline. A tiny D1 query every CLOCK_TICK bytes keeps the
+// clock current for the deadline and the lease.
+const CLOCK_TICK = 32 * MB;
 // Smallest slice of a large file worth starting in a run; also covers the
 // scanner's prefix (64 MB of pickle, 32 MB of safetensors header).
 const MIN_SEGMENT = 128 * MB;
@@ -221,6 +227,13 @@ async function verifyFile(
   lease: Lease,
 ): Promise<FileOutcome> {
   const url = resolveUrl(c.hf_repo_id, revision, c.filename);
+  let sinceTick = 0;
+  const tick = async (n: number) => {
+    sinceTick += n;
+    if (sinceTick < CLOCK_TICK) return;
+    sinceTick = 0;
+    await db.prepare('SELECT 1').first();
+  };
   const resuming = c.fv_status === 'partial' && !!c.resume_state && (c.resume_offset ?? 0) > 0;
   const offset = resuming ? c.resume_offset! : 0;
   const headers = hfHeaders(env);
@@ -274,6 +287,7 @@ async function verifyFile(
         hasher.update(value);
         scanner.feed(value);
         bytes += value.length;
+        await tick(value.length);
         if (Date.now() > deadline || !(await lease.renew())) {
           await reader.cancel();
           return { status: 'error', error: lease.lost ? 'run lost its lease mid-file' : 'run time budget exceeded mid-file', revision };
@@ -363,6 +377,7 @@ async function verifyFile(
       pos += take.length;
       if (scanner && pos >= MIN_SEGMENT) await finishScan(); // the prefix is enough
       if (pos - saved >= limits.checkpoint) await checkpoint(null);
+      await tick(take.length);
       if (Date.now() > deadline || !(await lease.renew())) break;
     }
   } catch (err: any) {
