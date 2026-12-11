@@ -14,8 +14,10 @@
 //      hashes, and a signed verification record plus a transparency log
 //      entry are written
 //
-// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 20), a wall-clock
-// budget of ~11 minutes, and VERIFY_MAX_FILE_GB (default 10) per file;
+// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 7), a wall-clock
+// budget of ~11 minutes, and VERIFY_MAX_FILE_GB (default 8) per file;
+// SHA3-256 runs in JavaScript (no native SHA3 in Workers) and dominates the
+// CPU time, so the byte budget keeps a run under the 300 s CPU limit;
 // larger files are recorded as too_large. Gated repos need HF_TOKEN.
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
@@ -160,7 +162,12 @@ async function hashFile(
   }
 
   const h3 = sha3_256.create();
-  const h2 = sha256.create();
+  // SHA-256 natively (Workers' streaming DigestStream) where available;
+  // SHA3-256 has no native implementation, so it stays in JavaScript.
+  const DigestStream = (crypto as any).DigestStream;
+  const native = DigestStream ? new DigestStream('SHA-256') : null;
+  const nativeWriter = native ? native.getWriter() : null;
+  const h2 = native ? null : sha256.create();
   const scanner = new FileScanner(c.filename, c.size);
   const reader = res.body.getReader();
   let bytes = 0;
@@ -169,7 +176,8 @@ async function hashFile(
       const { done, value } = await reader.read();
       if (done) break;
       h3.update(value);
-      h2.update(value);
+      if (nativeWriter) await nativeWriter.write(value);
+      else h2!.update(value);
       scanner.feed(value);
       bytes += value.length;
       if (Date.now() > deadline) {
@@ -180,12 +188,19 @@ async function hashFile(
   } catch (err: any) {
     return { status: 'error', error: `download interrupted: ${err.message}`, revision };
   }
+  let sha2Hex: string;
+  if (nativeWriter) {
+    await nativeWriter.close();
+    sha2Hex = toHex(new Uint8Array(await native.digest));
+  } else {
+    sha2Hex = toHex(h2!.digest());
+  }
   const scan = await scanner.finish();
   // A size different from the registry's record is a registry discrepancy
   // (reported, and visible as hf_match=false), not a property of the file.
   if (c.size && bytes !== c.size) scan.findings.push(`size is ${bytes} bytes; registry recorded ${c.size}`);
   return {
-    status: 'done', revision, sha3: toHex(h3.digest()), sha2: toHex(h2.digest()), bytes,
+    status: 'done', revision, sha3: toHex(h3.digest()), sha2: sha2Hex, bytes,
     format: scan.format, scanStatus: scan.status, findings: scan.findings,
   };
 }
@@ -203,7 +218,12 @@ function recordStmt(db: D1Database, c: Candidate, o: FileOutcome): D1PreparedSta
          revision = excluded.revision, status = excluded.status, attempts = file_verifications.attempts + 1,
          error = excluded.error, sha3_256 = excluded.sha3_256, sha256 = excluded.sha256,
          size_bytes = excluded.size_bytes, hf_sha256 = COALESCE(file_verifications.hf_sha256, excluded.hf_sha256),
-         hf_match = excluded.hf_match, format = excluded.format, scan_status = excluded.scan_status,
+         -- compare with the Hugging Face hash first recorded for this file
+         -- (model_files holds our SHA3-256 once a version is finalized)
+         hf_match = CASE
+           WHEN COALESCE(file_verifications.hf_sha256, excluded.hf_sha256) IS NULL OR excluded.sha256 IS NULL THEN NULL
+           WHEN COALESCE(file_verifications.hf_sha256, excluded.hf_sha256) = excluded.sha256 THEN 1 ELSE 0 END,
+         format = excluded.format, scan_status = excluded.scan_status,
          scan_findings = excluded.scan_findings, verified_at = excluded.verified_at`,
     )
     .bind(
@@ -357,9 +377,13 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
   }
   try {
     const topModels = Number(env.VERIFY_TOP_MODELS ?? 300);
-    const maxFile = Number(env.VERIFY_MAX_FILE_GB ?? 10) * GB;
-    const byteBudget = Number(env.VERIFY_BYTES_PER_RUN_GB ?? 20) * GB;
+    const maxFile = Number(env.VERIFY_MAX_FILE_GB ?? 8) * GB;
+    const byteBudget = Number(env.VERIFY_BYTES_PER_RUN_GB ?? 7) * GB;
     const deadline = started + WALL_BUDGET_MS;
+
+    // Finalize first: a run that was cut short (time or CPU limit) leaves
+    // versions whose files are all checked but no record written.
+    result.versions_finalized = await finalizeVersions(db, 25);
 
     const candidates = await pickCandidates(db, topModels);
     const revisions = new Map<string, string | null>();
@@ -367,7 +391,7 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
     for (const c of candidates) {
       if (Date.now() > deadline - 30_000) break;
       if (c.size > maxFile) {
-        await recordStmt(db, c, { status: 'too_large', error: `larger than ${env.VERIFY_MAX_FILE_GB ?? 10} GB limit` }).run();
+        await recordStmt(db, c, { status: 'too_large', error: `larger than ${env.VERIFY_MAX_FILE_GB ?? 8} GB limit` }).run();
         result.by_status.too_large = (result.by_status.too_large ?? 0) + 1;
         continue;
       }
@@ -394,7 +418,7 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
       result.by_status[outcome.status] = (result.by_status[outcome.status] ?? 0) + 1;
     }
 
-    result.versions_finalized = await finalizeVersions(db, 25);
+    result.versions_finalized += await finalizeVersions(db, 25);
   } catch (err: any) {
     result.error = err.message;
   } finally {
