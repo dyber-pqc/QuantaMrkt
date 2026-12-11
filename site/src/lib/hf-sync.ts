@@ -443,7 +443,7 @@ async function insertDataset(
   const datasetName = nameParts.join('/') || repoId;
   const description = hfDs.description || hfDs.cardData?.description || null;
   const tags = processHfTags(hfDs.tags || [], null);
-  const license = hfDs.cardData?.license || hfDs.license || null;
+  const license = licenseText(hfDs.cardData?.license) ?? licenseText(hfDs.license);
 
   const manifestHash = await sha256(`dataset:${repoId}|${new Date().toISOString()}`);
   const sig = signer ? signer.signModel(slug, 'v1.0.0', []) : null;
@@ -501,6 +501,18 @@ function insertSignatureStmt(db: D1Database, slug: string, sig: ModelSignature):
     .bind(slug, sig.signer_did, sig.algorithm, sig.signature_hex, sig.attestation_type, sig.message_hash, sig.public_key_hex);
 }
 
+/**
+ * A model card's license as text. Cards may list several licenses
+ * (`license: [mit]` in the YAML arrives as an array), which D1 can't bind.
+ */
+export function licenseText(value: unknown): string | null {
+  const parts = (Array.isArray(value) ? value : [value])
+    .filter((v): v is string | number => typeof v === 'string' || typeof v === 'number')
+    .map((v) => String(v).trim())
+    .filter(Boolean);
+  return parts.length ? parts.join(', ') : null;
+}
+
 /** Same scoring the registry has always used for synced models. */
 export function assessHndl(totalSize: number, downloads: number, pipelineTag: string | null, license: string | null) {
   let riskScore = 40;
@@ -554,7 +566,7 @@ async function insertModel(
   const modelName = nameParts.join('/') || repoId;
   const description = detailedModel.description || detailedModel.cardData?.description || null;
   const pipelineTag = detailedModel.pipeline_tag || hfModel.pipeline_tag || null;
-  const license = detailedModel.cardData?.license || detailedModel.license || (hfModel as any).license || null;
+  const license = licenseText(detailedModel.cardData?.license) ?? licenseText(detailedModel.license) ?? licenseText((hfModel as any).license);
   const downloads = detailedModel.downloads || hfModel.downloads || 0;
   const likes = detailedModel.likes || hfModel.likes || 0;
   const tags = processHfTags(detailedModel.tags || [], pipelineTag);
@@ -569,7 +581,7 @@ async function insertModel(
   const manifestHash = await sha256(`${repoId}|${new Date().toISOString()}|${files.map((f) => f.hash).join('|')}`);
   // Real ML-DSA-87 registry signature over the canonical file manifest
   const sig = signer ? signer.signModel(slug, 'v1.0.0', files) : null;
-  const hndl = assessHndl(totalSize, downloads, pipelineTag, typeof license === 'string' ? license : null);
+  const hndl = assessHndl(totalSize, downloads, pipelineTag, license);
 
   const stmts: D1PreparedStatement[] = [
     db
