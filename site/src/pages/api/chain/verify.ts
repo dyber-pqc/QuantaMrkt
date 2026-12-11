@@ -26,6 +26,7 @@ export const GET: APIRoute = async ({ locals }) => {
         algorithm: 'ML-DSA-87',
         valid: verification.signatures_valid ?? 0,
         missing: verification.signatures_missing ?? 0,
+        retired_key: verification.signatures_retired_key ?? 0,
         signer: signer ? 'ready' : 'unavailable',
         public_key_url: '/.well-known/pqc-public-key',
       },

@@ -3,8 +3,9 @@
 //
 //  1. Sync top HuggingFace models (rotating categories)
 //  2. Sync top HuggingFace datasets
-//  3. Give unsigned models a real ML-DSA-87 signature, and re-sign blocks
-//     that still carry pre-2026-12 placeholder signatures (bounded per run)
+//  3. Record a newly activated signing key in the transparency log, give
+//     unsigned models a real ML-DSA-87 signature, and re-sign blocks and
+//     models that carry placeholder or retired-key signatures (bounded)
 //  4. Mint a chain block once 5+ log entries are pending
 //  5. Log the run itself to the transparency log
 
@@ -12,6 +13,7 @@ import { syncHuggingFaceModels, syncHuggingFaceDatasets } from './hf-sync';
 import { createBlock, resignLegacyBlocks } from './pqc-chain';
 import { signUnsignedModels } from './pqc-backfill';
 import { appendLogEntry } from './transparency';
+import { keyFingerprint } from './pqc-signer';
 
 export interface ScheduledSyncEnv {
   DB: D1Database;
@@ -47,6 +49,12 @@ export async function runScheduledSync(env: ScheduledSyncEnv, trigger: 'cron' | 
     results.datasets = await syncHuggingFaceDatasets(db);
   } catch (err: any) {
     results.datasets = { error: err.message };
+  }
+
+  try {
+    results.key_logged = await logActiveKeyOnce(db);
+  } catch (err: any) {
+    results.key_logged = { error: err.message };
   }
 
   try {
@@ -100,4 +108,40 @@ export async function runScheduledSync(env: ScheduledSyncEnv, trigger: 'cron' | 
   });
 
   return results;
+}
+
+/**
+ * Append one 'platform:key_activated' log entry per signing key, the first
+ * time a run sees it active. The entry lands in the next block, so the chain
+ * itself records when each key took over and which key it replaced.
+ */
+async function logActiveKeyOnce(db: D1Database): Promise<boolean> {
+  const key = await db
+    .prepare(
+      `SELECT h.id, h.public_key_hex, h.activated_at,
+              (SELECT p.id FROM pqc_key_history p WHERE p.status = 'retired'
+               ORDER BY p.retired_at DESC LIMIT 1) AS replaces_id
+       FROM pqc_key_history h
+       WHERE h.status = 'active'
+         AND NOT EXISTS (
+           SELECT 1 FROM transparency_log t
+           WHERE t.action = 'platform:key_activated' AND t.target_id = CAST(h.id AS TEXT)
+         )`,
+    )
+    .first<{ id: number; public_key_hex: string; activated_at: string; replaces_id: number | null }>();
+  if (!key) return false;
+  await appendLogEntry(db, {
+    action: 'platform:key_activated',
+    actor_did: 'did:web:quantamrkt.com:chain:authority',
+    target_type: 'system',
+    target_id: String(key.id),
+    metadata: {
+      algorithm: 'ML-DSA-87',
+      key_id: key.id,
+      public_key_sha3_256: keyFingerprint(key.public_key_hex),
+      activated_at: key.activated_at,
+      replaces_key_id: key.replaces_id,
+    },
+  });
+  return true;
 }

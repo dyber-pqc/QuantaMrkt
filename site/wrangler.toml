@@ -34,6 +34,7 @@ crons = ["0 * * * *"]
 # Secrets (set via `wrangler secret put`):
 # GITHUB_CLIENT_SECRET
 # SESSION_SECRET
-# PQC_SIGNING_KEY_1 / PQC_SIGNING_KEY_2   ML-DSA-87 private key (hex), split in two
-#   because one secret holds at most ~5 kB; see src/lib/pqc-signer.ts
+# PQC_SIGNING_SEED   ML-DSA-87 key seed (hex); rotate with scripts/rotate-pqc-key.mjs
+# PQC_SIGNING_KEY_1 / PQC_SIGNING_KEY_2   original liboqs private key, split in two
+#   (no seed exists for it); delete after the first rotation completes
 # Auto-deploy trigger

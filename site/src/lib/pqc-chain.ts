@@ -3,7 +3,7 @@
 // Not a full consensus blockchain — a verifiable, hash-chained block structure
 
 import { sha256 } from './transparency';
-import { getPlatformPublicKey, getPlatformSigner, verifyBlockSignature, ML_DSA_87_SIG_HEX_LEN } from './pqc-signer';
+import { getKeyHistory, getPlatformSigner, verifyBlockSignature, ML_DSA_87_SIG_HEX_LEN } from './pqc-signer';
 
 // ---- Types ----
 
@@ -19,6 +19,8 @@ export interface Block {
   block_hash: string;
   signature: string | null;
   signer_did: string;
+  /** pqc_key_history.id of the key that signed this block. */
+  signing_key_id: number | null;
 }
 
 export interface ChainVerification {
@@ -31,6 +33,8 @@ export interface ChainVerification {
   signatures_valid?: number;
   /** Blocks with no real signature yet (pre-2026-12 stubs awaiting re-signing). */
   signatures_missing?: number;
+  /** Blocks with a valid signature by a retired key, awaiting re-signing. */
+  signatures_retired_key?: number;
 }
 
 const SIGNER_DID = 'did:web:quantamrkt.com:chain:authority';
@@ -78,16 +82,23 @@ async function computeBlockHash(
 
 // ---- ML-DSA-87 Block Signature ----
 
-/** Real ML-DSA-87 signature over the 32-byte block hash, or null if the
- *  platform key is unavailable (never a placeholder). */
-async function signBlockHash(db: D1Database, blockHash: string): Promise<string | null> {
+/** Real ML-DSA-87 signature over the 32-byte block hash and the id of the
+ *  key that made it; nulls if the platform key is unavailable (never a
+ *  placeholder). */
+async function signBlockHash(
+  db: D1Database,
+  blockHash: string,
+): Promise<{ signature: string | null; keyId: number | null }> {
   const signer = await getPlatformSigner(db);
-  return signer ? signer.signBlockHash(blockHash) : null;
+  return signer
+    ? { signature: signer.signBlockHash(blockHash), keyId: signer.keyId }
+    : { signature: null, keyId: null };
 }
 
 /**
- * Replace legacy placeholder signatures (64-char SHA-256 stubs written before
- * real signing existed) with real ML-DSA-87 signatures. The block hash itself
+ * Re-sign blocks that lack a signature by the active key: legacy placeholder
+ * signatures (64-char SHA-256 stubs written before real signing existed) and
+ * blocks signed by a key that has since been retired. The block hash itself
  * is unchanged, so the hash chain and Merkle roots are unaffected.
  */
 export async function resignLegacyBlocks(db: D1Database, limit: number): Promise<number> {
@@ -98,17 +109,18 @@ export async function resignLegacyBlocks(db: D1Database, limit: number): Promise
     .prepare(
       `SELECT id, block_hash FROM chain_blocks
        WHERE signature IS NULL OR LENGTH(signature) != ?
+          OR signing_key_id IS NULL OR signing_key_id != ?
        ORDER BY block_number ASC LIMIT ?`,
     )
-    .bind(ML_DSA_87_SIG_HEX_LEN, limit)
+    .bind(ML_DSA_87_SIG_HEX_LEN, signer.keyId, limit)
     .all<{ id: number; block_hash: string }>();
   const blocks = rows.results ?? [];
   if (blocks.length === 0) return 0;
   await db.batch(
     blocks.map((b) =>
       db
-        .prepare('UPDATE chain_blocks SET signature = ?, signer_did = ? WHERE id = ?')
-        .bind(signer.signBlockHash(b.block_hash), SIGNER_DID, b.id),
+        .prepare('UPDATE chain_blocks SET signature = ?, signer_did = ?, signing_key_id = ? WHERE id = ?')
+        .bind(signer.signBlockHash(b.block_hash), SIGNER_DID, signer.keyId, b.id),
     ),
   );
   return blocks.length;
@@ -131,15 +143,15 @@ export async function createGenesisBlock(db: D1Database): Promise<Block> {
   const previousBlockHash = '0000000000000000000000000000000000000000000000000000000000000000';
   const merkleRoot = await sha256('genesis:quantamrkt:pqc-chain');
   const blockHash = await computeBlockHash(0, previousBlockHash, merkleRoot, timestamp);
-  const signature = await signBlockHash(db, blockHash);
+  const { signature, keyId } = await signBlockHash(db, blockHash);
 
   const result = await db
     .prepare(
-      `INSERT INTO chain_blocks (block_number, timestamp, previous_block_hash, merkle_root, entries_count, entry_range_start, entry_range_end, block_hash, signature, signer_did)
-       VALUES (0, ?, ?, ?, 0, 0, 0, ?, ?, ?)
+      `INSERT INTO chain_blocks (block_number, timestamp, previous_block_hash, merkle_root, entries_count, entry_range_start, entry_range_end, block_hash, signature, signer_did, signing_key_id)
+       VALUES (0, ?, ?, ?, 0, 0, 0, ?, ?, ?, ?)
        RETURNING *`,
     )
-    .bind(timestamp, previousBlockHash, merkleRoot, blockHash, signature, SIGNER_DID)
+    .bind(timestamp, previousBlockHash, merkleRoot, blockHash, signature, SIGNER_DID, keyId)
     .first();
 
   if (!result) throw new Error('Failed to create genesis block');
@@ -179,12 +191,12 @@ export async function createBlock(db: D1Database): Promise<Block | null> {
   const entryRangeEnd = rows[rows.length - 1].sequence_number;
 
   const blockHash = await computeBlockHash(blockNumber, previousBlockHash, merkleRoot, timestamp);
-  const signature = await signBlockHash(db, blockHash);
+  const { signature, keyId } = await signBlockHash(db, blockHash);
 
   const result = await db
     .prepare(
-      `INSERT INTO chain_blocks (block_number, timestamp, previous_block_hash, merkle_root, entries_count, entry_range_start, entry_range_end, block_hash, signature, signer_did)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO chain_blocks (block_number, timestamp, previous_block_hash, merkle_root, entries_count, entry_range_start, entry_range_end, block_hash, signature, signer_did, signing_key_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        RETURNING *`,
     )
     .bind(
@@ -198,6 +210,7 @@ export async function createBlock(db: D1Database): Promise<Block | null> {
       blockHash,
       signature,
       SIGNER_DID,
+      keyId,
     )
     .first();
 
@@ -220,9 +233,13 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
   // The chain is append-only, so a result computed for the same tip block
   // is still correct. Skip re-reading the whole log on repeat views.
   const tip = blocks[blocks.length - 1];
-  // Include signature lengths so re-signing legacy blocks invalidates the memo
+  // Include signature lengths and signing keys so re-signing invalidates the memo
   const sigChars = blocks.reduce((n, b) => n + (b.signature?.length ?? 0), 0);
-  const memoKey = `${blocks.length}:${tip.block_hash}:${sigChars}`;
+  const keyIds = blocks.reduce((n, b) => n + (b.signing_key_id ?? 0), 0);
+  // Key statuses too, so a rotation is reflected at once
+  const keys = await getKeyHistory(db);
+  const keyState = keys.map((k) => `${k.id}${k.status[0]}`).join(',');
+  const memoKey = `${blocks.length}:${tip.block_hash}:${sigChars}:${keyIds}:${keyState}`;
   if (verifyMemo && verifyMemo.key === memoKey && verifyMemo.expires > Date.now()) {
     return verifyMemo.result;
   }
@@ -236,9 +253,11 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
   const hashBySeq = new Map<number, string>();
   for (const r of entryRows.results ?? []) hashBySeq.set(r.sequence_number, r.payload_hash);
 
-  const publicKey = await getPlatformPublicKey(db);
+  const keyById = new Map(keys.map((k) => [k.id, k]));
+  const activeKey = keys.find((k) => k.status === 'active') ?? null;
   let signaturesValid = 0;
   let signaturesMissing = 0;
+  let signaturesRetiredKey = 0;
 
   const errors: string[] = [];
 
@@ -297,10 +316,15 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
     // Verify the ML-DSA-87 signature. Legacy placeholder signatures (not
     // ML-DSA length) are counted as missing until re-signed; a signature of
     // ML-DSA length that fails verification is a real error.
+    // Each block is checked against the key recorded for it (the active key
+    // when none is recorded). A valid signature by a retired key is counted
+    // separately until the block is re-signed.
+    const blockKey = (block.signing_key_id != null ? keyById.get(block.signing_key_id) : null) ?? activeKey;
     if (!block.signature || block.signature.length !== ML_DSA_87_SIG_HEX_LEN) {
       signaturesMissing++;
-    } else if (publicKey && verifyBlockSignature(block.block_hash, block.signature, publicKey)) {
-      signaturesValid++;
+    } else if (blockKey && verifyBlockSignature(block.block_hash, block.signature, blockKey.publicKey)) {
+      if (blockKey.status === 'active') signaturesValid++;
+      else signaturesRetiredKey++;
     } else {
       errors.push(`Block ${block.block_number}: ML-DSA-87 signature does not verify`);
       return {
@@ -311,6 +335,7 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
         errors,
         signatures_valid: signaturesValid,
         signatures_missing: signaturesMissing,
+        signatures_retired_key: signaturesRetiredKey,
       };
     }
 
@@ -345,6 +370,7 @@ export async function verifyBlockChain(db: D1Database): Promise<ChainVerificatio
     errors: [],
     signatures_valid: signaturesValid,
     signatures_missing: signaturesMissing,
+    signatures_retired_key: signaturesRetiredKey,
   };
   verifyMemo = { key: memoKey, expires: Date.now() + VERIFY_MEMO_TTL_MS, result };
   return result;
@@ -429,5 +455,6 @@ function parseBlock(row: Record<string, unknown>): Block {
     block_hash: row.block_hash as string,
     signature: (row.signature as string) || null,
     signer_did: (row.signer_did as string) || SIGNER_DID,
+    signing_key_id: (row.signing_key_id as number | null) ?? null,
   };
 }
