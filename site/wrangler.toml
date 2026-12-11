@@ -29,7 +29,12 @@ binding = "MANIFESTS"
 bucket_name = "quantmrkt-manifests"
 
 [triggers]
-crons = ["0 * * * *"]
+crons = ["0 * * * *", "2-57/5 * * * *"]
+
+# File verification streams multi-GB model files through SHA3-256 + SHA-256
+# (~4.5 s CPU per GB), so scheduled runs need the paid plan's higher CPU limit.
+[limits]
+cpu_ms = 300000
 
 # Secrets (set via `wrangler secret put`):
 # GITHUB_CLIENT_SECRET
@@ -37,4 +42,7 @@ crons = ["0 * * * *"]
 # PQC_SIGNING_SEED   ML-DSA-87 key seed (hex); rotate with scripts/rotate-pqc-key.mjs
 # PQC_SIGNING_KEY_1 / PQC_SIGNING_KEY_2   original liboqs private key, split in two
 #   (no seed exists for it); delete after the first rotation completes
+# HF_TOKEN            optional, read-only Hugging Face token (gated repos)
+# WITNESS_P256_PKCS8  ECDSA P-256 key for Rekor witness entries
+#                     (node scripts/gen-witness-key.mjs | npx wrangler secret put WITNESS_P256_PKCS8)
 # Auto-deploy trigger

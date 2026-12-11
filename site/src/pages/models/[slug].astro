@@ -7,6 +7,35 @@ const db = (Astro.locals as any).runtime?.env?.DB;
 const model = db ? await getModelBySlug(db, slug!) : null;
 if (!model) return Astro.redirect('/models');
 
+// Independent file verification (downloaded, hashed and scanned by QuantaMrkt)
+const latestVersionId = model.versions?.[0]?.id;
+const fileChecks = new Map<number, any>();
+let verificationRecord: any = null;
+let verificationQueued = false;
+if (db && latestVersionId) {
+  const [fv, rec, q] = await Promise.all([
+    db.prepare(`SELECT file_id, status, sha3_256, sha256, hf_match, format, scan_status, scan_findings, error
+                FROM file_verifications WHERE version_id = ?`).bind(latestVersionId).all(),
+    db.prepare(`SELECT record_json, message_hash, created_at FROM verification_records
+                WHERE version_id = ? AND kind = 'files_v1' ORDER BY id DESC LIMIT 1`).bind(latestVersionId).first(),
+    db.prepare(`SELECT 1 AS q FROM verification_requests WHERE model_id = ?`).bind(model.id).first(),
+  ]);
+  for (const r of (fv.results ?? []) as any[]) fileChecks.set(r.file_id, r);
+  verificationRecord = rec ? { ...rec, summary: JSON.parse((rec as any).record_json).summary } : null;
+  verificationQueued = !!q;
+}
+const scanSummary = verificationRecord?.summary ?? null;
+function scanBadge(status: string | null | undefined): { label: string; cls: string } {
+  switch (status) {
+    case 'clean': return { label: 'Clean', cls: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' };
+    case 'suspicious': return { label: 'Review', cls: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20' };
+    case 'unsafe': return { label: 'Unsafe', cls: 'text-red-400 bg-red-500/10 border-red-500/20' };
+    case 'not_scanned': return { label: 'Not scanned', cls: 'text-gray-400 bg-white/5 border-white/10' };
+    case 'not_applicable': return { label: 'n/a', cls: 'text-gray-600 bg-transparent border-white/5' };
+    default: return { label: 'Pending', cls: 'text-gray-500 bg-white/5 border-white/10' };
+  }
+}
+
 const tags: string[] = (() => {
   try { return JSON.parse(model.tags || '[]'); } catch { return []; }
 })();
@@ -52,7 +81,9 @@ function formatSize(bytes: number): string {
 function sigRoleLabel(type: string | null): string {
   switch (type) {
     case 'creator': return 'Creator';
-    case 'auditor': return 'Auditor';
+    case 'publisher': return 'Publisher (verified Hugging Face namespace)';
+    case 'auditor': return 'Auditor (self-asserted identity)';
+    case 'pqc_registry_superseded': return 'Registry (superseded by independently verified hashes)';
     case 'registry': return 'Registry';
     case 'legacy_unpublished_key': return 'Legacy (signing key not published, unverifiable)';
     case 'pqc_registry_retired': return 'Registry (retired key, superseded)';
@@ -63,6 +94,7 @@ function sigRoleLabel(type: string | null): string {
 function sigRoleIcon(type: string | null): string {
   switch (type) {
     case 'creator': return 'text-electric bg-electric/10';
+    case 'publisher': return 'text-electric bg-electric/10';
     case 'auditor': return 'text-yellow-400 bg-yellow-400/10';
     case 'registry': return 'text-quantum bg-quantum/10';
     default: return 'text-gray-400 bg-white/5';
@@ -75,6 +107,7 @@ interface FileNode {
   path: string;
   size: number;
   hash: string;
+  check: any;
   isDir: boolean;
   children: FileNode[];
   depth: number;
@@ -96,6 +129,7 @@ function buildFileTree(files: any[]): FileNode[] {
           path: dirPath,
           size: 0,
           hash: '',
+          check: null,
           isDir: true,
           children: [],
           depth: i,
@@ -111,6 +145,7 @@ function buildFileTree(files: any[]): FileNode[] {
       path: file.filename,
       size: file.size,
       hash: file.sha3_256_hash || '',
+      check: fileChecks.get(file.id) ?? null,
       isDir: false,
       children: [],
       depth: parts.length - 1,
@@ -137,8 +172,9 @@ function flattenTree(nodes: FileNode[], depth: number = 0): FileNode[] {
   return result;
 }
 
-const fileTree = flattenTree(buildFileTree(model.files));
-const totalSize = model.files.reduce((s: number, f: any) => s + (f.size || 0), 0);
+const latestFiles = latestVersionId ? model.files.filter((f: any) => f.version_id === latestVersionId) : model.files;
+const fileTree = flattenTree(buildFileTree(latestFiles));
+const totalSize = latestFiles.reduce((s: number, f: any) => s + (f.size || 0), 0);
 const uniqueSigners = [...new Set(model.signatures.map((s: any) => s.signer_did))];
 
 // Build GitHub blob URL base if source is github (for file source links)
@@ -507,7 +543,7 @@ quantumshield verify {model.author}/{model.name}</pre>
                 <h2 class="text-sm font-semibold text-gray-300">File Manifest</h2>
               </div>
               <div class="flex items-center gap-3">
-                <span class="text-xs text-gray-600">{model.files.length} files &middot; {formatSize(totalSize)} &middot; SHA3-256</span>
+                <span class="text-xs text-gray-600">{latestFiles.length} files &middot; {formatSize(totalSize)} &middot; {verificationRecord ? 'SHA3-256, independently computed' : 'SHA-256 as reported by Hugging Face'}</span>
                 {githubBase && (
                   <a
                     href={model.source_url}
@@ -522,13 +558,39 @@ quantumshield verify {model.author}/{model.name}</pre>
                 )}
               </div>
             </div>
-            {model.files.length > 0 ? (
+            {model.hf_repo_id && (
+              <div class="px-5 py-3 border-b border-white/5 text-xs flex flex-wrap items-center gap-2">
+                {verificationRecord ? (
+                  <>
+                    <span class={`px-2 py-0.5 rounded border ${scanBadge(scanSummary?.scan_status).cls}`}>Scan: {scanBadge(scanSummary?.scan_status).label}</span>
+                    <span class="text-gray-400">
+                      QuantaMrkt downloaded and hashed {scanSummary?.verified} of {scanSummary?.files} files itself
+                      {scanSummary?.gated ? <span class="text-yellow-400"> &middot; {scanSummary.gated} gated on Hugging Face (not downloaded)</span> : null}
+                      {scanSummary?.too_large ? <span class="text-gray-400"> &middot; {scanSummary.too_large} too large to check</span> : null}
+                      {scanSummary?.hf_mismatches ? <span class="text-red-400"> &middot; {scanSummary.hf_mismatches} differ from Hugging Face's reported hash</span> : ' · all match Hugging Face'}
+                      {scanSummary?.custom_code ? <span class="text-yellow-400"> &middot; needs trust_remote_code</span> : null}
+                      {' '}&middot; signed record <a class="text-electric hover:underline" href={`/api/v1/verify/${model.slug}`}>{String(verificationRecord.message_hash).slice(0, 12)}…</a>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span class="px-2 py-0.5 rounded border text-gray-400 bg-white/5 border-white/10">{verificationQueued ? 'Verification queued' : 'Not independently verified yet'}</span>
+                    <span class="text-gray-500">Hashes below are the SHA-256 values Hugging Face reports.</span>
+                    {!verificationQueued && (
+                      <button id="request-verify" data-slug={model.slug} class="text-electric hover:underline">Verify this model</button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {latestFiles.length > 0 ? (
               <div class="overflow-x-auto">
                 <table class="w-full text-xs">
                   <thead>
                     <tr class="border-b border-white/5 text-gray-500">
                       <th class="text-left font-medium px-5 py-2.5">Name</th>
-                      <th class="text-left font-medium px-5 py-2.5 hidden md:table-cell">SHA3-256</th>
+                      <th class="text-left font-medium px-5 py-2.5 hidden md:table-cell">{verificationRecord ? 'SHA3-256' : 'Hash'}</th>
+                      <th class="text-left font-medium px-5 py-2.5 hidden sm:table-cell">Scan</th>
                       <th class="text-right font-medium px-5 py-2.5">Size</th>
                     </tr>
                   </thead>
@@ -558,6 +620,14 @@ quantumshield verify {model.author}/{model.name}</pre>
                             <span class="font-mono text-[10px] text-gray-600 cursor-pointer hover:text-gray-400 transition-colors" data-copy={node.hash} title={node.hash}>{node.hash.slice(0, 16)}...{node.hash.slice(-8)}</span>
                           ) : (
                             <span class="text-gray-700">--</span>
+                          )}
+                        </td>
+                        <td class="px-5 py-2 hidden sm:table-cell">
+                          {!node.isDir && (
+                            <span
+                              class={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap ${scanBadge(node.check?.status === 'done' ? node.check?.scan_status : node.check ? 'not_scanned' : null).cls}`}
+                              title={node.check ? (node.check.status !== 'done' ? `${node.check.status}: ${node.check.error ?? ''}` : (JSON.parse(node.check.scan_findings || '[]').join('\n') || node.check.format || '')) : 'Not checked yet'}
+                            >{node.check && node.check.status !== 'done' ? node.check.status.replace('_', ' ') : scanBadge(node.check?.scan_status).label}{node.check?.hf_match === 0 ? ' · hash differs from HF' : ''}</span>
                           )}
                         </td>
                         <td class="px-5 py-2 text-right">
@@ -961,6 +1031,21 @@ quantumshield verify {model.author}/{model.name}</pre>
       </div>
     </div>
   </div>
+
+<script>
+  document.getElementById('request-verify')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    btn.disabled = true;
+    btn.textContent = 'Requesting...';
+    try {
+      const r = await fetch(`/api/models/${btn.dataset.slug}/request-verification`, { method: 'POST' });
+      const j: any = await r.json().catch(() => ({}));
+      btn.textContent = r.ok ? (j.status === 'already_verified' ? 'Already verified, reload' : 'Queued: results within about an hour') : (j.error || 'Request failed');
+    } catch {
+      btn.textContent = 'Request failed';
+    }
+  });
+</script>
 
 <script define:vars={{ slug: model.slug }}>
   // Tab switching
