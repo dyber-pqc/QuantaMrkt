@@ -1,9 +1,16 @@
 import type { APIRoute } from 'astro';
 import { processHfTags } from '../../../lib/hf-sync';
 
-export const POST: APIRoute = async ({ locals }) => {
+export const POST: APIRoute = async ({ request, locals }) => {
   const json = (obj: unknown, status = 200) =>
     new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+
+  // Maintenance job: cron secret only (it rewrites every model's tags)
+  const env = (locals as any).runtime?.env;
+  const secret = request.headers.get('x-cron-secret');
+  if (!secret || !env?.CRON_SECRET || secret !== env.CRON_SECRET) {
+    return json({ error: 'Unauthorized' }, 401);
+  }
 
   try {
     const db = (locals as any).runtime?.env?.DB as D1Database | undefined;
