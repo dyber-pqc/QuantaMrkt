@@ -46,6 +46,9 @@ const WALL_BUDGET_MS = 11 * 60 * 1000;
 const MAX_FILES_PER_RUN = 120;
 const MAX_ATTEMPTS = 3;
 const LOCK_KEY = 'file_verify_lock';
+// The run renews its lease about every LEASE_RENEW_MS while it works.
+const LEASE_MS = 3 * 60 * 1000;
+const LEASE_RENEW_MS = 45 * 1000;
 const MB = 1024 ** 2;
 // Smallest slice of a large file worth starting in a run; also covers the
 // scanner's prefix (64 MB of pickle, 32 MB of safetensors header).
@@ -95,26 +98,57 @@ function resolveUrl(repo: string, revision: string, filename: string): string {
   return `https://huggingface.co/${repo}/resolve/${revision}/${path}`;
 }
 
-/** Single-runner lease so overlapping cron runs don't hash the same files. */
-async function acquireLock(db: D1Database, ms: number): Promise<boolean> {
-  const now = new Date();
-  const until = new Date(now.getTime() + ms).toISOString();
-  await db
-    .prepare(`INSERT OR IGNORE INTO platform_config (key, value, updated_at) VALUES (?, '1970-01-01T00:00:00.000Z', datetime('now'))`)
-    .bind(LOCK_KEY)
-    .run();
-  const res = await db
-    .prepare(`UPDATE platform_config SET value = ?, updated_at = datetime('now') WHERE key = ? AND value < ?`)
-    .bind(until, LOCK_KEY, now.toISOString())
-    .run();
-  return (res.meta?.changes ?? 0) === 1;
-}
+/**
+ * Single-runner lease so overlapping cron runs don't hash the same files.
+ * The lease is short and the run renews it while working, so a run killed
+ * for CPU (which cannot release it) blocks the next run for minutes at most,
+ * not for the whole wall-clock budget. The stored value is
+ * "<expiry ISO>|<run id>"; ISO strings sort by time, so `value < now` works.
+ */
+export class Lease {
+  lost = false;
+  private readonly id = crypto.randomUUID();
+  private renewedAt = 0;
 
-async function releaseLock(db: D1Database): Promise<void> {
-  await db
-    .prepare(`UPDATE platform_config SET value = '1970-01-01T00:00:00.000Z' WHERE key = ?`)
-    .bind(LOCK_KEY)
-    .run();
+  constructor(private readonly db: D1Database, private readonly ms = LEASE_MS) {}
+
+  private value(): string {
+    return `${new Date(Date.now() + this.ms).toISOString()}|${this.id}`;
+  }
+
+  async acquire(): Promise<boolean> {
+    await this.db
+      .prepare(`INSERT OR IGNORE INTO platform_config (key, value, updated_at) VALUES (?, '1970-01-01T00:00:00.000Z', datetime('now'))`)
+      .bind(LOCK_KEY)
+      .run();
+    const res = await this.db
+      .prepare(`UPDATE platform_config SET value = ?, updated_at = datetime('now') WHERE key = ? AND value < ?`)
+      .bind(this.value(), LOCK_KEY, new Date().toISOString())
+      .run();
+    const ok = (res.meta?.changes ?? 0) === 1;
+    if (ok) this.renewedAt = Date.now();
+    return ok;
+  }
+
+  /** Extend the lease if it is due; false once it has been lost. */
+  async renew(force = false): Promise<boolean> {
+    if (this.lost) return false;
+    if (!force && Date.now() - this.renewedAt < LEASE_RENEW_MS) return true;
+    const res = await this.db
+      .prepare(`UPDATE platform_config SET value = ?, updated_at = datetime('now') WHERE key = ? AND value LIKE ?`)
+      .bind(this.value(), LOCK_KEY, `%|${this.id}`)
+      .run();
+    if ((res.meta?.changes ?? 0) === 1) this.renewedAt = Date.now();
+    else this.lost = true; // expired and taken by another run: stop work
+    return !this.lost;
+  }
+
+  async release(): Promise<void> {
+    await this.db
+      .prepare(`UPDATE platform_config SET value = '1970-01-01T00:00:00.000Z' WHERE key = ? AND value LIKE ?`)
+      .bind(LOCK_KEY, `%|${this.id}`)
+      .run();
+  }
 }
 
 async function pickCandidates(db: D1Database, topModels: number): Promise<Candidate[]> {
@@ -181,6 +215,7 @@ async function verifyFile(
   limits: { maxFile: number; wholeFile: number; checkpoint: number },
   remaining: number,
   onStart: () => Promise<void>,
+  lease: Lease,
 ): Promise<FileOutcome> {
   const url = resolveUrl(c.hf_repo_id, revision, c.filename);
   const resuming = c.fv_status === 'partial' && !!c.resume_state && (c.resume_offset ?? 0) > 0;
@@ -236,9 +271,9 @@ async function verifyFile(
         hasher.update(value);
         scanner.feed(value);
         bytes += value.length;
-        if (Date.now() > deadline) {
+        if (Date.now() > deadline || !(await lease.renew())) {
           await reader.cancel();
-          return { status: 'error', error: 'run time budget exceeded mid-file', revision };
+          return { status: 'error', error: lease.lost ? 'run lost its lease mid-file' : 'run time budget exceeded mid-file', revision };
         }
       }
     } catch (err: any) {
@@ -325,7 +360,7 @@ async function verifyFile(
       pos += take.length;
       if (scanner && pos >= MIN_SEGMENT) await finishScan(); // the prefix is enough
       if (pos - saved >= limits.checkpoint) await checkpoint(null);
-      if (Date.now() > deadline) break;
+      if (Date.now() > deadline || !(await lease.renew())) break;
     }
   } catch (err: any) {
     interrupted = `download interrupted: ${err.message}`;
@@ -521,7 +556,8 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
   const started = Date.now();
   const result: FileVerifyResult = { files_checked: 0, bytes: 0, by_status: {}, versions_finalized: 0 };
 
-  if (!(await acquireLock(db, WALL_BUDGET_MS + 60_000))) {
+  const lease = new Lease(db);
+  if (!(await lease.acquire())) {
     return { ...result, skipped: 'another verification run is in progress' };
   }
   try {
@@ -547,11 +583,13 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
       result.file_lists = { checked: 0, versions_added: 0, unchanged: 0, failed: 0, error: err.message };
     }
 
+    if (!(await lease.renew(true))) throw new Error('lost the verification lease');
     const candidates = await pickCandidates(db, topModels);
     const revisions = new Map<string, string | null>();
 
     for (const c of candidates) {
       if (Date.now() > deadline - 30_000) break;
+      if (!(await lease.renew())) break;
       const remaining = byteBudget - result.bytes;
       if (remaining <= 0) break;
       if (c.size > limits.maxFile) {
@@ -593,7 +631,7 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
         }
       };
       const outcome: FileOutcome = revision
-        ? await verifyFile(env, db, c, revision, deadline, limits, remaining, markStarted)
+        ? await verifyFile(env, db, c, revision, deadline, limits, remaining, markStarted, lease)
         : { status: 'error', error: 'could not resolve the repository revision' };
       if (outcome.status === 'deferred') break;
 
@@ -619,7 +657,7 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
   } catch (err: any) {
     result.error = err.message;
   } finally {
-    await releaseLock(db);
+    await lease.release();
   }
   return result;
 }
