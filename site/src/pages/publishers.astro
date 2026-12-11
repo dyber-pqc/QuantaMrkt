@@ -1,0 +1,82 @@
+---
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+
+const db = (Astro.locals as any).runtime?.env?.DB;
+let publishers: any[] = [];
+if (db) {
+  try {
+    const r = await db
+      .prepare(
+        `SELECT p.org, p.verified_at, (SELECT COUNT(*) FROM publisher_keys k WHERE k.org = p.org AND k.revoked_at IS NULL) AS keys
+         FROM publishers p WHERE p.status = 'verified' ORDER BY p.verified_at DESC LIMIT 100`,
+      )
+      .all();
+    publishers = r.results ?? [];
+  } catch {}
+}
+const proofExample = `{
+  "quantamrkt_publisher": 1,
+  "namespace": "your-org",
+  "ml_dsa_87_public_keys": ["<5,184 hex characters>"]
+}`;
+---
+
+<MarketingLayout title="Verified publishers" description="Tie ML-DSA-87 signing keys to a Hugging Face organization so users can tell your signatures from anyone else's.">
+  <div class="mx-auto max-w-3xl px-6 py-16 text-sm text-gray-300 space-y-8">
+    <div>
+      <h1 class="text-3xl font-bold text-white mb-3">Verified publishers</h1>
+      <p class="text-gray-400">
+        A publisher signature says "the organization that owns this model on Hugging Face signed exactly these files".
+        QuantaMrkt accepts one only from an ML-DSA-87 key that the organization itself has listed in a repository under its own Hugging Face namespace,
+        since only members of an organization can create repositories in it.
+      </p>
+    </div>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-semibold text-white">1. Publish your keys on Hugging Face</h2>
+      <p>Create a public model repository named <code class="text-electric">&lt;your-org&gt;/quantamrkt-publisher</code> containing <code class="text-electric">quantamrkt-publisher.json</code>:</p>
+      <pre class="rounded-lg bg-navy-800 border border-white/5 p-4 text-xs overflow-x-auto"><code set:text={proofExample} /></pre>
+      <p class="text-gray-400">Generate a key pair with the QuantumShield CLI and list only the public key. Up to 10 keys; keep the private key offline.</p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-semibold text-white">2. Register</h2>
+      <pre class="rounded-lg bg-navy-800 border border-white/5 p-4 text-xs overflow-x-auto"><code set:text={`curl -X POST https://quantamrkt.com/api/publishers/verify \
+  -H 'Content-Type: application/json' -d '{"namespace":"your-org"}'`} /></pre>
+      <p class="text-gray-400">
+        QuantaMrkt reads the file at the repository's current commit and records the keys. The proof is re-checked daily:
+        a key you remove from the file is revoked permanently, and every key change is written to the transparency log.
+      </p>
+    </section>
+
+    <section class="space-y-3">
+      <h2 class="text-lg font-semibold text-white">3. Sign your models</h2>
+      <p>
+        Sign the registry's canonical manifest for a model in your namespace and submit it to
+        <code class="text-electric">POST /api/models/&lt;slug&gt;/sign</code> with <code>"attestation_type": "publisher"</code>.
+        The registry checks that the key is an active key of the namespace that owns the model and that the signature verifies
+        over the current file manifest; no login is needed. The signature is shown as
+        <code>did:web:quantamrkt.com:publisher:&lt;your-org&gt;</code>.
+      </p>
+      <p class="text-gray-400">
+        Check a publisher's status and keys at <code>/api/publishers/&lt;namespace&gt;</code>.
+      </p>
+    </section>
+
+    <section>
+      <h2 class="text-lg font-semibold text-white mb-3">Verified publishers</h2>
+      {publishers.length > 0 ? (
+        <ul class="divide-y divide-white/5 rounded-lg border border-white/5 bg-navy-800">
+          {publishers.map((p: any) => (
+            <li class="px-4 py-2 flex justify-between">
+              <a class="text-electric hover:underline" href={`/api/publishers/${p.org}`}>{p.org}</a>
+              <span class="text-xs text-gray-500">{p.keys} active key(s) &middot; since {String(p.verified_at).slice(0, 10)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="text-gray-500">None yet.</p>
+      )}
+    </section>
+  </div>
+</MarketingLayout>
