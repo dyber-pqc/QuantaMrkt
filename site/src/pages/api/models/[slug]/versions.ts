@@ -31,8 +31,31 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       });
     }
 
+    const deny = (error: string, status = 403) =>
+      new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json' } });
+
+    // Models mirrored from Hugging Face get their versions from the sync
+    // (and are re-hashed independently); nobody can push over them.
+    if ((model as any).hf_repo_id) {
+      return deny('This model mirrors a Hugging Face repository; its versions come from Hugging Face. '
+        + 'To attest it, sign the registry manifest with POST /api/models/:slug/sign.');
+    }
+    // Other models: only a user who created or already published this model.
+    const owner = await db
+      .prepare(
+        `SELECT 1 FROM activity_log WHERE user_id = ? AND (
+           (action = 'model.create' AND target = ?) OR (action = 'version.create' AND substr(target, 1, ?) = ?))`,
+      )
+      .bind(user.id, slug, slug.length + 1, `${slug}@`)
+      .first();
+    if (!owner) return deny('Only the user who created this model can publish versions of it.');
+
     const body = await request.json() as Record<string, any>;
-    const { version, manifestHash, files, signatures } = body;
+    const { version, manifestHash, files } = body;
+    // Signatures are never taken from a push: they would be stored unchecked.
+    // Attestations go through POST /api/models/:slug/sign, which verifies them.
+    const signatures: any[] = [];
+    const ignoredSignatures = Array.isArray(body.signatures) ? body.signatures.length : 0;
 
     if (!version || !manifestHash) {
       return new Response(JSON.stringify({ error: 'Missing required fields: version, manifestHash' }), {
@@ -87,7 +110,12 @@ export const POST: APIRoute = async ({ params, request, locals }) => {
       }
     }
 
-    return new Response(JSON.stringify(versionRecord), {
+    return new Response(JSON.stringify({
+      ...versionRecord,
+      ...(ignoredSignatures
+        ? { signatures_ignored: ignoredSignatures, note: 'Submit attestations with POST /api/models/:slug/sign' }
+        : {}),
+    }), {
       status: 201,
       headers: { 'Content-Type': 'application/json' },
     });
