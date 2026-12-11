@@ -14,10 +14,11 @@
 //      hashes, and a signed verification record plus a transparency log
 //      entry are written
 //
-// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 7), a wall-clock
-// budget of ~11 minutes, and VERIFY_MAX_FILE_GB (default 8) per file;
-// SHA3-256 runs in JavaScript (no native SHA3 in Workers) and dominates the
-// CPU time, so the byte budget keeps a run under the 300 s CPU limit;
+// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 5), a wall-clock
+// budget of ~11 minutes, and VERIFY_MAX_FILE_GB (default 5) per file.
+// Hashing in JavaScript costs ~30 CPU-seconds per GB on Cloudflare
+// (measured), and a run is killed at 300 s of CPU, so a file must fit in
+// one run;
 // larger files are recorded as too_large. Gated repos need HF_TOKEN.
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
@@ -125,7 +126,7 @@ async function pickCandidates(db: D1Database, topModels: number): Promise<Candid
 }
 
 interface FileOutcome {
-  status: 'done' | 'error' | 'too_large' | 'gated' | 'missing';
+  status: 'done' | 'error' | 'too_large' | 'gated' | 'missing' | 'deferred';
   error?: string;
   revision?: string;
   sha3?: string;
@@ -141,6 +142,9 @@ async function hashFile(
   c: Candidate,
   revision: string,
   deadline: number,
+  maxFile: number,
+  remaining: number,
+  onStart: () => Promise<void>,
 ): Promise<FileOutcome> {
   let res: Response;
   try {
@@ -160,14 +164,22 @@ async function hashFile(
     await res.body?.cancel();
     return { status: 'error', error: `HTTP ${res.status}`, revision };
   }
+  // The registry's recorded size can be wrong (seeded data), so check the real one
+  const realSize = Number(res.headers.get('content-length') ?? 0);
+  if (realSize > maxFile) {
+    await res.body.cancel();
+    return { status: 'too_large', error: `${(realSize / GB).toFixed(1)} GB, over the per-file limit`, revision, bytes: undefined };
+  }
+  if (realSize > remaining) {
+    await res.body.cancel();
+    return { status: 'deferred', revision }; // left for the next run
+  }
+  await onStart();
 
   const h3 = sha3_256.create();
-  // SHA-256 natively (Workers' streaming DigestStream) where available;
-  // SHA3-256 has no native implementation, so it stays in JavaScript.
-  const DigestStream = (crypto as any).DigestStream;
-  const native = DigestStream ? new DigestStream('SHA-256') : null;
-  const nativeWriter = native ? native.getWriter() : null;
-  const h2 = native ? null : sha256.create();
+  // Both hashes in JavaScript: Workers' native DigestStream measured slower
+  // in production (per-chunk write overhead), and there is no native SHA3.
+  const h2 = sha256.create();
   const scanner = new FileScanner(c.filename, c.size);
   const reader = res.body.getReader();
   let bytes = 0;
@@ -176,8 +188,7 @@ async function hashFile(
       const { done, value } = await reader.read();
       if (done) break;
       h3.update(value);
-      if (nativeWriter) await nativeWriter.write(value);
-      else h2!.update(value);
+      h2.update(value);
       scanner.feed(value);
       bytes += value.length;
       if (Date.now() > deadline) {
@@ -188,13 +199,7 @@ async function hashFile(
   } catch (err: any) {
     return { status: 'error', error: `download interrupted: ${err.message}`, revision };
   }
-  let sha2Hex: string;
-  if (nativeWriter) {
-    await nativeWriter.close();
-    sha2Hex = toHex(new Uint8Array(await native.digest));
-  } else {
-    sha2Hex = toHex(h2!.digest());
-  }
+  const sha2Hex = toHex(h2.digest());
   const scan = await scanner.finish();
   // A size different from the registry's record is a registry discrepancy
   // (reported, and visible as hf_match=false), not a property of the file.
@@ -205,7 +210,7 @@ async function hashFile(
   };
 }
 
-function recordStmt(db: D1Database, c: Candidate, o: FileOutcome): D1PreparedStatement {
+function recordStmt(db: D1Database, c: Candidate, o: FileOutcome, countAttempt = true): D1PreparedStatement {
   const hfSha = HEX64.test(c.hash) ? c.hash : null;
   const hfMatch = hfSha && o.sha2 ? (hfSha === o.sha2 ? 1 : 0) : null;
   return db
@@ -215,7 +220,8 @@ function recordStmt(db: D1Database, c: Candidate, o: FileOutcome): D1PreparedSta
           format, scan_status, scan_findings, verified_at)
        VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
        ON CONFLICT(file_id) DO UPDATE SET
-         revision = excluded.revision, status = excluded.status, attempts = file_verifications.attempts + 1,
+         revision = excluded.revision, status = excluded.status,
+         attempts = file_verifications.attempts + ${countAttempt ? 1 : 0},
          error = excluded.error, sha3_256 = excluded.sha3_256, sha256 = excluded.sha256,
          size_bytes = excluded.size_bytes, hf_sha256 = COALESCE(file_verifications.hf_sha256, excluded.hf_sha256),
          -- compare with the Hugging Face hash first recorded for this file
@@ -377,8 +383,8 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
   }
   try {
     const topModels = Number(env.VERIFY_TOP_MODELS ?? 300);
-    const maxFile = Number(env.VERIFY_MAX_FILE_GB ?? 8) * GB;
-    const byteBudget = Number(env.VERIFY_BYTES_PER_RUN_GB ?? 7) * GB;
+    const maxFile = Number(env.VERIFY_MAX_FILE_GB ?? 5) * GB;
+    const byteBudget = Number(env.VERIFY_BYTES_PER_RUN_GB ?? 5) * GB;
     const deadline = started + WALL_BUDGET_MS;
 
     // Finalize first: a run that was cut short (time or CPU limit) leaves
@@ -391,7 +397,7 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
     for (const c of candidates) {
       if (Date.now() > deadline - 30_000) break;
       if (c.size > maxFile) {
-        await recordStmt(db, c, { status: 'too_large', error: `larger than ${env.VERIFY_MAX_FILE_GB ?? 8} GB limit` }).run();
+        await recordStmt(db, c, { status: 'too_large', error: `larger than the ${env.VERIFY_MAX_FILE_GB ?? 5} GB per-file limit` }).run();
         result.by_status.too_large = (result.by_status.too_large ?? 0) + 1;
         continue;
       }
@@ -408,11 +414,25 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
         }
       }
       const revision = revisions.get(c.hf_repo_id);
+      // The attempt is recorded when hashing starts: if the run is killed
+      // mid-file (CPU or time limit), the row stays as an error and the file
+      // is retried at most MAX_ATTEMPTS times instead of blocking every run.
+      let hashingStarted = false;
+      const markStarted = async () => {
+        hashingStarted = true;
+        await recordStmt(db, c, {
+          status: 'error', revision: revision ?? undefined,
+          error: 'run was cut short while hashing this file (CPU or time limit)',
+        }).run();
+      };
+      const remaining = result.bytes > 0 ? byteBudget - result.bytes : maxFile;
       const outcome: FileOutcome = revision
-        ? await hashFile(env, c, revision, deadline)
+        ? await hashFile(env, c, revision, deadline, maxFile, remaining, markStarted)
         : { status: 'error', error: 'could not resolve the repository revision' };
+      if (outcome.status === 'deferred') break;
 
-      await recordStmt(db, c, outcome).run();
+      // the attempt was already counted when hashing started
+      await recordStmt(db, c, outcome, !hashingStarted).run();
       result.files_checked++;
       result.bytes += outcome.bytes ?? 0;
       result.by_status[outcome.status] = (result.by_status[outcome.status] ?? 0) + 1;
