@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getKeyHistory, keyFingerprint } from '../../lib/pqc-signer';
+import { DEFAULT_REKOR_URL, loadWitnessKey } from '../../lib/witness';
 
 /**
  * GET /.well-known/pqc-public-key
@@ -21,7 +22,8 @@ export const GET: APIRoute = async ({ locals }) => {
     }
   }
   const active = keys.find((k) => k.status === 'active');
-  const publicKeyHex = active?.publicKeyHex || env.PLATFORM_ML_DSA_PUBLIC_KEY || '';
+  const publicKeyHex = active?.publicKeyHex || '';
+  const witness = await loadWitnessKey(env.WITNESS_P256_PKCS8).catch(() => null);
 
   const payload = {
     algorithm: 'ML-DSA-87',
@@ -43,6 +45,16 @@ export const GET: APIRoute = async ({ locals }) => {
         retired_at: k.retiredAt,
         reason: k.retireReason,
       })),
+    // Classical key that signs chain-head statements sent to Sigstore Rekor
+    // (Rekor does not accept ML-DSA). See /api/chain/witness.
+    witness_key: witness
+      ? {
+          algorithm: 'ECDSA P-256 / SHA-256',
+          public_key_pem: witness.publicKeyPem,
+          log: env.REKOR_URL || DEFAULT_REKOR_URL,
+          entries: '/api/chain/witness',
+        }
+      : null,
     verify_endpoint: '/api/verify',
     documentation: '/pqc-key',
   };

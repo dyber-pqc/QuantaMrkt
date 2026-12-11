@@ -1,8 +1,13 @@
 ---
 import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { getKeyHistory } from '../lib/pqc-signer';
 
 const env = (Astro.locals as any).runtime?.env ?? {};
-const publicKeyHex: string = env.PLATFORM_ML_DSA_PUBLIC_KEY || 'NOT_YET_CONFIGURED';
+// The active key from the key history (the secret copy predates rotation)
+const activeKey: string | null = env.DB
+  ? await getKeyHistory(env.DB).then((ks) => ks.find((k) => k.status === 'active')?.publicKeyHex ?? null).catch(() => null)
+  : null;
+const publicKeyHex: string = activeKey || 'NOT_YET_CONFIGURED';
 const keyConfigured = publicKeyHex !== 'NOT_YET_CONFIGURED' && publicKeyHex.length > 64;
 const truncatedKey = keyConfigured
   ? `${publicKeyHex.slice(0, 64)}...${publicKeyHex.slice(-64)}`

@@ -9,6 +9,7 @@ let totalBlocks = 0;
 let latestBlock: any = null;
 let chainValid = true;
 let totalEntries = 0;
+let witnesses: any[] = [];
 
 if (db) {
   try {
@@ -28,6 +29,11 @@ if (db) {
       .prepare('SELECT COUNT(*) as total FROM transparency_log')
       .first();
     totalEntries = (entryCount as any)?.total ?? 0;
+
+    const w = await db
+      .prepare(`SELECT block_number, block_hash, log_url, log_index, integrated_time FROM chain_witness ORDER BY id DESC LIMIT 5`)
+      .all();
+    witnesses = w.results ?? [];
   } catch (e) {
     // Graceful degradation - table may not exist yet
   }
@@ -124,6 +130,33 @@ function formatTime(timestamp: string): string {
           {latestBlock ? formatTime(latestBlock.timestamp) : 'N/A'}
         </p>
       </div>
+    </div>
+
+    <!-- External witness (Sigstore Rekor) -->
+    <div class="mb-8 rounded-xl border border-white/5 bg-navy-800 p-5">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Witnessed in a public log</h2>
+        <a href="/api/chain/witness" class="text-xs text-electric hover:underline">/api/chain/witness</a>
+      </div>
+      <p class="text-xs text-gray-500 mb-3">
+        Every few hours the latest block hash is recorded in Sigstore's Rekor transparency log, which QuantaMrkt does not run.
+        If this chain's history were ever rewritten, the block hashes would no longer match what Rekor recorded.
+      </p>
+      {witnesses.length > 0 ? (
+        <ul class="space-y-1 text-xs font-mono">
+          {witnesses.map((w: any) => (
+            <li class="flex flex-wrap gap-x-3 text-gray-400">
+              <span class="text-white">block #{w.block_number}</span>
+              <span>{truncateHash(w.block_hash, 16)}</span>
+              <span>{new Date(w.integrated_time * 1000).toISOString().replace('T', ' ').slice(0, 16)} UTC</span>
+              <a class="text-electric hover:underline" target="_blank" rel="noopener"
+                 href={String(w.log_url).includes('rekor.sigstore.dev') ? `https://search.sigstore.dev/?logIndex=${w.log_index}` : `${w.log_url}/api/v1/log/entries?logIndex=${w.log_index}`}>Rekor #{w.log_index}</a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="text-xs text-gray-600">No witness entries yet.</p>
+      )}
     </div>
 
     <!-- Block Chain Visualization (top 5 blocks) -->
