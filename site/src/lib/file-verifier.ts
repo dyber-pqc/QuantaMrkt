@@ -15,9 +15,9 @@
 //      entry are written
 //
 // Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 3) and a wall-clock
-// budget of ~11 minutes. Hashing in JavaScript measured 30-100 CPU-seconds
+// budget of 4.5 minutes. Hashing in JavaScript measured 30-100 CPU-seconds
 // per GB on Cloudflare (it varies by machine) and a run is killed at 300 s
-// of CPU, so a run hashes about 3 GB. Files up to VERIFY_WHOLE_FILE_MB
+// of CPU, so a run hashes up to about 3 GB, less on a slow machine. Files up to VERIFY_WHOLE_FILE_MB
 // (default 256) are hashed in one pass; larger ones, up to
 // VERIFY_MAX_FILE_GB (default 50), are hashed across runs: the hash state is
 // saved to D1 every VERIFY_CHECKPOINT_MB (default 256) and the next run
@@ -42,7 +42,10 @@ export interface FileVerifyEnv {
 }
 
 const GB = 1024 ** 3;
-const WALL_BUDGET_MS = 11 * 60 * 1000;
+// A run's CPU time can't exceed its wall time, so a wall budget under the
+// 300 s CPU limit means a run is never killed for CPU, and it ends before
+// the next run starts 5 minutes later. The rest covers the final finalize.
+const WALL_BUDGET_MS = 270 * 1000;
 const MAX_FILES_PER_RUN = 120;
 const MAX_ATTEMPTS = 3;
 const LOCK_KEY = 'file_verify_lock';
