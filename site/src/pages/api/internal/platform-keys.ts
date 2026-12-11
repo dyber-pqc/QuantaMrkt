@@ -7,7 +7,7 @@ import type { APIRoute } from 'astro';
  * POST /api/internal/platform-keys   → 410 Gone
  *
  * Signing happens inside the Worker (src/lib/pqc-signer.ts). The private key
- * lives only in the PQC_SIGNING_KEY_1/_2 Worker secrets and is never returned or
+ * lives only in a Worker secret (PQC_SIGNING_SEED) and is never returned or
  * accepted over HTTP. POST used to let the CI signing job overwrite the
  * published key with a freshly generated one, which left 307 signatures
  * unverifiable; it is disabled so the published key cannot be replaced
