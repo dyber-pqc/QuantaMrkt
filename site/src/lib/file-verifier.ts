@@ -14,11 +14,11 @@
 //      hashes, and a signed verification record plus a transparency log
 //      entry are written
 //
-// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 5), a wall-clock
-// budget of ~11 minutes, and VERIFY_MAX_FILE_GB (default 5) per file.
-// Hashing in JavaScript costs ~30 CPU-seconds per GB on Cloudflare
-// (measured), and a run is killed at 300 s of CPU, so a file must fit in
-// one run;
+// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 2), a wall-clock
+// budget of ~11 minutes, and VERIFY_MAX_FILE_GB (default 1.5) per file.
+// Hashing in JavaScript measured 30-100 CPU-seconds per GB on Cloudflare
+// (it varies by machine), and a run is killed at 300 s of CPU, so a file
+// must fit in one run even on a slow machine;
 // larger files are recorded as too_large. Gated repos need HF_TOKEN.
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
@@ -117,6 +117,7 @@ async function pickCandidates(db: D1Database, topModels: number): Promise<Candid
        LEFT JOIN file_verifications fv ON fv.file_id = f.id
        WHERE fv.file_id IS NULL
           OR (fv.status = 'error' AND fv.attempts < ? AND fv.verified_at < datetime('now', '-1 hour'))
+          OR (fv.status = 'gated' AND fv.verified_at < datetime('now', '-1 day'))
        ORDER BY t.requested_at IS NULL, t.requested_at, t.downloads DESC, t.model_id, f.size
        LIMIT ?`,
     )
@@ -249,7 +250,13 @@ async function finalizeVersions(db: D1Database, limit: number): Promise<number> 
       `SELECT mv.id AS version_id, mv.version, m.id AS model_id, m.slug, m.hf_repo_id
        FROM model_versions mv JOIN models m ON m.id = mv.model_id
        WHERE mv.id IN (SELECT version_id FROM file_verifications)
-         AND NOT EXISTS (SELECT 1 FROM verification_records r WHERE r.version_id = mv.id AND r.kind = 'files_v1')
+         -- no record yet, or a file hashed after the latest record
+         -- (e.g. a gated file that became accessible)
+         AND NOT EXISTS (
+           SELECT 1 FROM verification_records r WHERE r.version_id = mv.id AND r.kind = 'files_v1'
+             AND r.created_at >= COALESCE(
+               (SELECT MAX(verified_at) FROM file_verifications WHERE version_id = mv.id AND status = 'done'), '')
+         )
          AND NOT EXISTS (
            SELECT 1 FROM model_files f LEFT JOIN file_verifications fv ON fv.file_id = f.id
            WHERE f.version_id = mv.id
@@ -383,8 +390,8 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
   }
   try {
     const topModels = Number(env.VERIFY_TOP_MODELS ?? 300);
-    const maxFile = Number(env.VERIFY_MAX_FILE_GB ?? 5) * GB;
-    const byteBudget = Number(env.VERIFY_BYTES_PER_RUN_GB ?? 5) * GB;
+    const maxFile = Number(env.VERIFY_MAX_FILE_GB ?? 1.5) * GB;
+    const byteBudget = Number(env.VERIFY_BYTES_PER_RUN_GB ?? 2) * GB;
     const deadline = started + WALL_BUDGET_MS;
 
     // Finalize first: a run that was cut short (time or CPU limit) leaves
@@ -397,7 +404,7 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
     for (const c of candidates) {
       if (Date.now() > deadline - 30_000) break;
       if (c.size > maxFile) {
-        await recordStmt(db, c, { status: 'too_large', error: `larger than the ${env.VERIFY_MAX_FILE_GB ?? 5} GB per-file limit` }).run();
+        await recordStmt(db, c, { status: 'too_large', error: `larger than the ${env.VERIFY_MAX_FILE_GB ?? 1.5} GB per-file limit` }).run();
         result.by_status.too_large = (result.by_status.too_large ?? 0) + 1;
         continue;
       }
