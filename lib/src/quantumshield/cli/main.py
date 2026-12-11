@@ -11,12 +11,23 @@ import hashlib
 import json
 import sys
 import time
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import click
 import httpx
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
+
+if TYPE_CHECKING:
+    from quantumshield.registry.local_verify import (
+        IndependentCheck,
+        PlatformKey,
+        PublisherCheck,
+        RecordCheck,
+    )
+    from quantumshield.registry.policy import Policy
 
 console = Console()
 
@@ -188,150 +199,565 @@ def push_cmd(path: str, name: str) -> None:
     ))
 
 
-@cli.command("pull")
-@click.argument("name")
-def pull_cmd(name: str) -> None:
-    """Pull model info from the registry."""
-    from quantumshield.registry.signing import RegistryError, ShieldRegistry
+EXIT_VERIFY_FAILED = 1
+EXIT_USAGE = 2
+EXIT_POLICY_REFUSED = 3
 
-    reg = ShieldRegistry()
-    with console.status(f"[bold blue]Fetching {name}..."):
-        try:
-            data = reg.pull(name)
-        except RegistryError as exc:
-            console.print(f"[red]Pull failed: {exc}[/red]")
-            sys.exit(1)
 
-    # Display model info — handle both nested and flat API responses
-    model_name = data.get("name", name)
-    author = data.get("author", "")
-    description = data.get("description", "")
-    framework = data.get("framework", "n/a")
-    parameters = data.get("parameters", "")
-    license_str = data.get("license", "")
-    risk_level = data.get("risk_level", "")
-    risk_score = data.get("risk_score", "")
+@dataclass
+class _Trust:
+    """Everything checked locally about a model before anything is downloaded."""
 
-    info_lines = [f"[bold]{author}/{model_name}[/bold]"]
-    if description:
-        info_lines.append(f"{description[:120]}")
-    info_lines.append(f"Framework: {framework}  Parameters: {parameters}")
-    if license_str:
-        info_lines.append(f"License: {license_str}")
-    if risk_level:
-        color = "red" if risk_level == "CRITICAL" else "yellow" if risk_level == "HIGH" else "cyan"
-        info_lines.append(f"HNDL Risk: [{color}]{risk_level} ({risk_score}/100)[/{color}]")
+    api_url: str
+    slug: str
+    record: dict[str, Any]
+    check: RecordCheck
+    independent: IndependentCheck
+    publishers: list[PublisherCheck]
+    policy: Policy
 
+    @property
+    def hard_failure(self) -> bool:
+        return not self.check.ok or self.independent.forged
+
+
+def _select_files(files: list[dict[str, Any]], patterns: tuple[str, ...]) -> list[dict[str, Any]]:
+    import fnmatch
+
+    if not patterns:
+        return files
+    return [f for f in files if any(fnmatch.fnmatch(f["filename"], p) for p in patterns)]
+
+
+def _gather_trust(name: str, policy_path: str | None) -> _Trust:
+    """Load the policy, fetch the record and keys, verify every signature
+    locally and print the result. Exits on fetch or policy-file errors."""
+    from quantumshield.cli.config import get_api_url
+    from quantumshield.registry import local_verify as lv
+    from quantumshield.registry.policy import PolicyError, load_policy
+
+    try:
+        policy = load_policy(policy_path)
+    except PolicyError as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_USAGE)
+
+    api_url = get_api_url()
+    try:
+        slug = lv.slug_for(name)
+        with console.status(f"[bold blue]Fetching signed record for {slug}..."):
+            record = lv.fetch_signed_record(api_url, slug)
+            keys = lv.fetch_platform_keys(api_url)
+        with console.status("[bold blue]Verifying ML-DSA-87 signatures..."):
+            check = lv.check_record_signatures(record, keys)
+            independent = lv.check_independent_record(record, keys, check.digest_hex)
+            publishers = lv.check_publisher_signatures(
+                record, check.digest_hex, lambda ns: lv.fetch_publisher_keys(ns, api_url)
+            )
+            backend = lv.ml_dsa_87_backend()
+    except (ValueError, lv.VerifyError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+
+    trust = _Trust(api_url, slug, record, check, independent, publishers, policy)
+    _print_trust(trust, backend)
+    return trust
+
+
+def _key_label(key: PlatformKey) -> str:
+    color = "green" if key.status == "active" else "yellow"
+    return f"[{color}]{key.status} key #{key.key_id}[/{color}] (fingerprint {key.fingerprint[:16]}...)"
+
+
+def _print_trust(t: _Trust, backend: str) -> None:
+    check, ind = t.check, t.independent
+    title = f"{t.record.get('author', '')}/{t.record.get('name', t.slug)}  {check.version}"
+    lines = [f"[bold]{title}[/bold]", f"Signed file list SHA3-256: [dim]{check.digest_hex}[/dim]", ""]
+
+    lines.append("[bold]Platform signature[/bold]")
+    if not check.signatures:
+        lines.append("[bold red]FAIL[/bold red] no platform ML-DSA-87 signature on record")
+    for s in check.signatures:
+        if s.valid and s.key is not None:
+            lines.append(
+                f"[bold green]PASS[/bold green] {s.attestation_type} signed {s.signed_at}: "
+                f"{_key_label(s.key)}"
+            )
+            if s.key.status == "retired":
+                lines.append(f"     [yellow]key retired {s.key.retired_at}: {s.key.reason}[/yellow]")
+        elif s.outdated:
+            lines.append(f"[dim]OUTDATED {s.attestation_type} signed {s.signed_at}: {s.detail}[/dim]")
+        else:
+            lines.append(
+                f"[bold red]FAIL[/bold red] {s.attestation_type} signed {s.signed_at}: {s.detail}"
+            )
+    if check.ok and not check.by_active_key:
+        lines.append("[yellow]Only a retired key signed this file list.[/yellow]")
+
+    lines.append("")
+    lines.append("[bold]Independent verification by QuantaMrkt[/bold]")
+    if ind.usable and ind.key is not None:
+        sm = ind.summary
+        lines.append(
+            f"[bold green]PASS[/bold green] signed record, {_key_label(ind.key)}: "
+            f"{sm.get('verified', '?')}/{sm.get('files', '?')} files hashed, "
+            f"scan {sm.get('scan_status', '?')}, {sm.get('hf_mismatches', 0)} HF mismatches, "
+            f"custom code: {'yes' if sm.get('custom_code') else 'no'}"
+        )
+    elif ind.forged:
+        lines.append(f"[bold red]FAIL[/bold red] verification record: {ind.detail}")
+    elif ind.present:
+        lines.append(f"[yellow]IGNORED[/yellow] verification record: {ind.detail}")
+    elif ind.status == "unavailable":
+        lines.append("[dim]not reported by this server[/dim]")
+    else:
+        lines.append(
+            f"[yellow]{ind.status.upper()}[/yellow] files are checked against Hugging Face's "
+            f"reported SHA-256 until QuantaMrkt hashes them"
+        )
+
+    lines.append("")
+    lines.append("[bold]Publisher signature[/bold]")
+    if not t.publishers:
+        lines.append("[dim]none[/dim]")
+    for p in t.publishers:
+        if p.valid:
+            lines.append(
+                f"[bold green]PASS[/bold green] {p.namespace} signed {p.signed_at}: key "
+                f"{p.fingerprint[:16]}... listed on {p.key_source}"
+            )
+        else:
+            lines.append(f"[yellow]INVALID[/yellow] {p.namespace} signed {p.signed_at}: {p.detail}")
+
+    lines.append("")
+    lines.append(f"Policy: {t.policy.describe()}")
+    lines.append(
+        f"[dim]Verified locally with {backend} against {t.api_url}/.well-known/pqc-public-key[/dim]"
+    )
+    ok = not t.hard_failure
     console.print(Panel.fit(
-        "\n".join(info_lines),
-        title=f"Model: {name}",
-        border_style="blue",
+        "\n".join(lines),
+        title="Signatures " + ("VERIFIED" if ok else "FAILED"),
+        border_style="green" if ok else "red",
     ))
 
-    # File listing
-    files = data.get("files", [])
-    if files:
-        table = Table(title=f"Files ({len(files)})")
-        table.add_column("Filename", style="cyan")
-        table.add_column("Size", justify="right")
-        table.add_column("SHA3-256", style="dim")
-        for f in files:
-            size = f.get("size", 0)
-            size_str = _human_size(size)
-            fname = f.get("filename", f.get("path", "?"))
-            fhash = f.get("sha3_256_hash", f.get("hash_value", ""))
-            table.add_row(fname, size_str, (fhash[:20] + "...") if fhash else "?")
-        console.print(table)
 
-    # Signatures
-    sigs = data.get("signatures", [])
-    if sigs:
-        table = Table(title=f"Signature Chain ({len(sigs)})")
-        table.add_column("Role", style="dim")
-        table.add_column("Signer DID", style="cyan")
-        table.add_column("Algorithm", style="magenta")
-        table.add_column("Signed At", style="dim")
-        for s in sigs:
-            table.add_row(
-                s.get("attestation_type", "?"),
-                s.get("signer_did", s.get("signer", "?")),
-                s.get("algorithm", "?"),
-                s.get("signed_at", "?"),
-            )
-        console.print(table)
+def _enforce_policy(t: _Trust, files: list[dict[str, Any]]) -> None:
+    from quantumshield.registry.policy import evaluate_policy
 
-    source_url = data.get("source_url") or data.get("url")
-    if source_url:
-        console.print(f"\nFiles are hosted at: [link={source_url}]{source_url}[/link]")
+    reasons = evaluate_policy(t.policy, files, t.independent, t.publishers)
+    if reasons:
+        console.print(f"[bold red]Refused by policy[/bold red] ({t.policy.describe()}):")
+        for r in reasons:
+            console.print(f"  [red]- {r}[/red]", soft_wrap=True)
+        sys.exit(EXIT_POLICY_REFUSED)
+
+
+_POLICY_OPTION = click.option(
+    "--policy", "policy_path", type=click.Path(dir_okay=False), default=None,
+    help="Policy file (default: $QUANTUMSHIELD_POLICY or ~/.quantumshield/policy.toml).",
+)
+_INCLUDE_OPTION = click.option(
+    "--include", "-i", "patterns", multiple=True, metavar="GLOB",
+    help="Only these files, matched by glob (repeatable), e.g. '*Q4_K_M*'.",
+)
+
+
+@cli.command("pull")
+@click.argument("name")
+@_INCLUDE_OPTION
+@click.option(
+    "--dir", "-d", "target_dir", type=click.Path(file_okay=False), default=None,
+    help="Download directory (default: ~/.quantumshield/models/<slug>).",
+)
+@click.option("--to-ollama", is_flag=True, help="Write an Ollama Modelfile for the GGUF file.")
+@click.option("--ollama-name", default=None, help="Model name for 'ollama create'.")
+@click.option(
+    "--strict", is_flag=True,
+    help="Also fail on files with no recorded hash and on signatures by a retired key only.",
+)
+@_POLICY_OPTION
+def pull_cmd(
+    name: str,
+    patterns: tuple[str, ...],
+    target_dir: str | None,
+    to_ollama: bool,
+    ollama_name: str | None,
+    strict: bool,
+    policy_path: str | None,
+) -> None:
+    """Download a model from Hugging Face and verify it against QuantaMrkt's signatures.
+
+    NAME is author/model, e.g. Systran/faster-whisper-base. Signatures and the
+    install policy are checked before anything is downloaded; each file is
+    then hashed and compared with the signed list (SHA3-256 and SHA-256 when
+    QuantaMrkt hashed it, otherwise Hugging Face's reported SHA-256).
+
+    Exit codes: 0 ok, 1 verification failed, 2 bad usage or policy file,
+    3 refused by policy.
+    """
+    from pathlib import Path
+
+    from quantumshield.registry import local_verify as lv
+
+    t = _gather_trust(name, policy_path)
+    if t.hard_failure:
+        console.print("[bold red]Signature check failed: nothing downloaded.[/bold red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+
+    source = t.record.get("source") or {}
+    repo_id = source.get("hf_repo_id")
+    if not repo_id or (source.get("platform") or "huggingface") != "huggingface":
+        console.print(
+            "[red]This model is not mirrored from Hugging Face, so there is nothing to "
+            "download. The signature above is still valid for its file list.[/red]"
+        )
+        sys.exit(EXIT_VERIFY_FAILED)
+
+    files = _select_files(list(t.record.get("files") or []), patterns)
+    if not files:
+        console.print("[red]No files match --include.[/red]" if patterns else "[red]The record lists no files.[/red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+    for f in files:
+        try:
+            lv.safe_relative_path(f["filename"])
+        except ValueError as exc:
+            console.print(f"[red]Refusing to download: {exc}[/red]")
+            sys.exit(EXIT_VERIFY_FAILED)
+
+    _enforce_policy(t, files)
+
+    gguf = None
+    if to_ollama:
+        try:
+            gguf = lv.pick_gguf(f["filename"] for f in files)
+        except ValueError as exc:
+            console.print(f"[red]--to-ollama: {exc}[/red]")
+            sys.exit(EXIT_USAGE)
+
+    directory = (
+        Path(target_dir) if target_dir else Path.home() / ".quantumshield" / "models" / t.slug
+    ).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    total = sum(int(f.get("size") or 0) for f in files)
+    console.print(
+        f"\nDownloading [bold]{len(files)}[/bold] file(s), {_human_size(total)}, "
+        f"from huggingface.co/{repo_id} to [cyan]{directory}[/cyan]\n"
+    )
+
+    results: list[lv.FileCheck] = []
+    for f in files:
+        path = directory.joinpath(*lv.safe_relative_path(f["filename"]).parts)
+        if path.is_file() and lv.check_file(path, f, t.independent).status == "ok":
+            console.print(f"[dim]{f['filename']}: already downloaded[/dim]")
+        else:
+            revision = lv.file_expectation(f, t.independent).revision
+            try:
+                path = lv.download_from_hf(repo_id, f["filename"], directory, revision=revision)
+            except Exception as exc:  # noqa: BLE001 - report and keep going
+                console.print(f"[red]{f['filename']}: download failed: {exc}[/red]")
+                results.append(lv.FileCheck(f["filename"], "missing"))
+                continue
+        with console.status(f"Hashing {f['filename']}..."):
+            results.append(lv.check_file(path, f, t.independent))
+
+    table = Table(title="File integrity (vs. the signed file list)")
+    table.add_column("File", style="cyan")
+    table.add_column("Size", justify="right")
+    table.add_column("Checked with", style="dim")
+    table.add_column("Result")
+    sizes = {f["filename"]: int(f.get("size") or 0) for f in files}
+    labels = {
+        "ok": "[green]PASS[/green]",
+        "mismatch": "[bold red]FAIL hash mismatch[/bold red]",
+        "size-mismatch": "[bold red]FAIL size mismatch[/bold red]",
+        "missing": "[bold red]FAIL not downloaded[/bold red]",
+        "unverified": "[yellow]UNVERIFIED no recorded hash[/yellow]",
+    }
+    methods = {lv.METHOD_SHA3: "SHA3-256 + SHA-256", lv.METHOD_HF: "SHA-256 (HF)"}
+    for r in results:
+        label = labels[r.status]
+        if r.status == "unverified" and r.actual:
+            label += f"[yellow]; {r.actual}[/yellow]"
+        table.add_row(
+            r.filename, _human_size(sizes.get(r.filename, 0)), methods.get(r.method, "-"), label
+        )
+    console.print(table)
+    for r in results:
+        if r.status in ("mismatch", "size-mismatch"):
+            console.print(f"  [red]{r.filename}: expected {r.expected}, got {r.actual}[/red]")
+
+    passed = sum(r.status == "ok" for r in results)
+    failed = [r for r in results if r.failed]
+    unverified = [r for r in results if r.status == "unverified"]
+    console.print(
+        f"\n{passed} passed, {len(failed)} failed, {len(unverified)} unverified "
+        f"(no hash recorded, e.g. README or config files)"
+    )
+
+    strict_fail = strict and (unverified or not t.check.by_active_key)
+    if strict and not t.check.by_active_key:
+        console.print("[red]--strict: the file list is signed by a retired key only.[/red]")
+    if strict and unverified:
+        console.print("[red]--strict: some files have no recorded hash.[/red]")
+
+    if failed or strict_fail:
+        console.print("[bold red]Pull failed verification.[/bold red]")
+        if to_ollama:
+            console.print("[red]No Modelfile written.[/red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+
+    console.print("[bold green]All downloaded files with a recorded hash match the signed list.[/bold green]")
+
+    if to_ollama and gguf:
+        modelfile = lv.write_modelfile(directory, gguf)
+        tag = lv.ollama_model_name(ollama_name or t.record.get("name") or t.slug)
+        # soft_wrap keeps each command on one line so it can be copied.
+        console.print(f"\n[bold]Ollama:[/bold] wrote {modelfile} (FROM ./{gguf})", soft_wrap=True)
+        console.print("Create and run the model with:\n", soft_wrap=True)
+        console.print(f'  ollama create {tag} -f "{modelfile}"', soft_wrap=True, markup=False)
+        console.print(f"  ollama run {tag}", soft_wrap=True, markup=False)
 
 
 @cli.command("verify")
 @click.argument("name")
-def verify_cmd(name: str) -> None:
-    """Verify a model's signatures."""
-    from quantumshield.core.keys import has_pqc  # noqa: F811
+@_INCLUDE_OPTION
+@_POLICY_OPTION
+@click.option(
+    "--request-verification", is_flag=True,
+    help="If QuantaMrkt has not hashed and scanned this model yet, ask it to.",
+)
+def verify_cmd(
+    name: str, patterns: tuple[str, ...], policy_path: str | None, request_verification: bool
+) -> None:
+    """Verify a model's signatures locally and check it against the policy (no download).
+
+    Rebuilds the signed file list, checks the platform signature, QuantaMrkt's
+    independent-verification record and any publisher signature against keys
+    published at /.well-known/pqc-public-key and on Hugging Face. The server's
+    own verdict is shown afterwards for reference.
+
+    Exit codes: 0 ok, 1 verification failed, 2 bad usage or policy file,
+    3 refused by policy.
+    """
+    from collections import Counter
+
+    from quantumshield.registry import local_verify as lv
     from quantumshield.registry.signing import RegistryError, ShieldRegistry
 
-    reg = ShieldRegistry()
-    with console.status(f"[bold blue]Verifying {name}..."):
+    t = _gather_trust(name, policy_path)
+    files = _select_files(list(t.record.get("files") or []), patterns)
+    if patterns and not files:
+        console.print("[red]No files match --include.[/red]")
+        sys.exit(EXIT_USAGE)
+
+    methods = Counter(lv.file_expectation(f, t.independent).method for f in files)
+    console.print(
+        f"{len(files)} file(s): {methods[lv.METHOD_SHA3]} hashed by QuantaMrkt (SHA3-256), "
+        f"{methods[lv.METHOD_HF]} with Hugging Face's SHA-256 only, "
+        f"{methods[lv.METHOD_NONE]} without a recorded hash."
+    )
+
+    if request_verification and not t.independent.usable:
         try:
-            data = reg.verify(name)
-        except RegistryError as exc:
-            console.print(f"[red]Verification failed: {exc}[/red]")
-            sys.exit(1)
+            resp = httpx.post(
+                f"{t.api_url.rstrip('/')}/api/models/{t.slug}/request-verification", timeout=30
+            )
+            body = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {}
+            console.print(
+                f"Verification request: HTTP {resp.status_code} "
+                f"{body.get('status') or body.get('error') or ''}"
+            )
+        except httpx.HTTPError as exc:
+            console.print(f"[red]Verification request failed: {exc}[/red]")
 
-    verified = data.get("verified", False)
-    sigs = data.get("signatures", [])
+    # Secondary: what the server itself reports.
+    try:
+        server = ShieldRegistry().verify(t.slug)
+        verdict = "verified" if server.get("verified") else "not verified"
+        integrity = server.get("file_integrity") or {}
+        extra = ""
+        if integrity.get("total_files"):
+            extra = f", {integrity.get('matched', 0)}/{integrity['total_files']} files matched source"
+        console.print(f"[dim]Server reports: {verdict}{extra}[/dim]")
+    except RegistryError as exc:
+        console.print(f"[dim]Server verdict unavailable: {exc}[/dim]")
 
-    # File integrity info
-    file_info = data.get("file_integrity", {})
-    total_files = file_info.get("total_files", 0)
-    matched = file_info.get("matched", 0)
-    source = file_info.get("source", "unknown")
+    if t.hard_failure:
+        sys.exit(EXIT_VERIFY_FAILED)
+    _enforce_policy(t, files)
 
-    if verified:
-        console.print(Panel.fit(
-            f"[bold green]VERIFIED[/bold green]  {name}\n\n"
-            f"[green]OK[/green] All {len(sigs)} signature(s) are valid.\n"
-            f"[green]OK[/green] {matched}/{total_files} files match source ({source})",
-            title="Verification Result",
-            border_style="green",
-        ))
-    else:
-        console.print(Panel.fit(
-            f"[bold red]FAILED[/bold red]  {name}\n\n"
-            f"Signature verification failed.",
-            title="Verification Result",
-            border_style="red",
-        ))
 
-    if sigs:
-        table = Table(title="Signature Chain")
-        table.add_column("Role", style="dim")
-        table.add_column("Signer DID", style="cyan")
-        table.add_column("Algorithm", style="magenta")
-        table.add_column("Signed At", style="dim")
-        for s in sigs:
-            did = s.get("signer_did", s.get("signer", "?"))
-            algo = s.get("algorithm", "?")
-            role = s.get("attestation_type", "unknown")
-            signed_at = s.get("signed_at", "?")
-            table.add_row(role, did, algo, signed_at)
-        console.print(table)
+# =====================================================================
+# Publisher keys and attestations
+# =====================================================================
 
-    if total_files > 0:
-        mismatched = file_info.get("mismatched", 0)
-        missing = file_info.get("missing", 0)
-        console.print(f"\n[bold]File Integrity:[/bold] {matched}/{total_files} matched, {mismatched} mismatched, {missing} missing")
-        console.print(f"[dim]Source: {source}[/dim]")
+@cli.group()
+def publisher() -> None:
+    """Publisher keys: prove a Hugging Face namespace's ML-DSA-87 keys to QuantaMrkt."""
 
-    if has_pqc():
-        console.print("\n[dim]Local PQC verification: available (liboqs detected)[/dim]")
-    else:
-        console.print("\n[dim]Local PQC verification: unavailable (install liboqs for local verify)[/dim]")
 
-    if not verified:
-        sys.exit(1)
+@publisher.command("keygen")
+@click.option(
+    "--out", "-o", type=click.Path(dir_okay=False), default=None,
+    help="Key file (default: ~/.quantumshield/keys/publisher-ml-dsa-87.json).",
+)
+@click.option("--namespace", "-n", default=None, help="Your Hugging Face org or user name.")
+@click.option("--force", is_flag=True, help="Replace an existing key file.")
+def publisher_keygen(out: str | None, namespace: str | None, force: bool) -> None:
+    """Create an ML-DSA-87 publisher key pair.
+
+    The private key is written to the key file (mode 0600) and never printed.
+    Publish the printed quantamrkt-publisher.json in a public Hugging Face
+    model repo <namespace>/quantamrkt-publisher, then run
+    'quantumshield publisher register <namespace>'.
+    """
+    import hashlib as _hashlib
+    from pathlib import Path
+
+    from quantumshield.registry import publisher as pub
+    from quantumshield.registry.local_verify import PUBLISHER_PROOF_FILE, VerifyError
+
+    path = Path(out) if out else pub.DEFAULT_KEY_PATH
+    try:
+        with console.status("Generating ML-DSA-87 key pair..."):
+            pk, sk = pub.generate_keypair()
+        saved = pub.save_key(path, pk, sk, namespace, force=force)
+    except (FileExistsError, VerifyError, OSError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_USAGE)
+
+    ns = namespace or "<your-namespace>"
+    proof = json.dumps(pub.proof_document(ns, [pk.hex()]), indent=2)
+    console.print(f"[green]Wrote private key to {saved} (keep it secret, mode 0600)[/green]", soft_wrap=True)
+    console.print(f"Public key fingerprint (SHA3-256): {_hashlib.sha3_256(pk).hexdigest()}\n", soft_wrap=True)
+    console.print(
+        f"Create a public Hugging Face model repo [bold]{pub.proof_repo(ns)}[/bold] containing "
+        f"[bold]{PUBLISHER_PROOF_FILE}[/bold]:\n",
+        soft_wrap=True,
+    )
+    console.print(proof, soft_wrap=True, markup=False, highlight=False)
+    console.print(f"\nThen run: quantumshield publisher register {ns}", soft_wrap=True, markup=False)
+
+
+@publisher.command("register")
+@click.argument("namespace")
+def publisher_register(namespace: str) -> None:
+    """Ask QuantaMrkt to check NAMESPACE/quantamrkt-publisher and record its keys."""
+    from quantumshield.cli.config import get_api_url
+    from quantumshield.registry import publisher as pub
+    from quantumshield.registry.local_verify import VerifyError
+
+    api_url = get_api_url()
+    try:
+        status, body = pub.register_publisher(api_url, namespace)
+    except VerifyError as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+
+    if status == 200 and body.get("ok"):
+        console.print(f"[bold green]{body.get('namespace', namespace)} is a verified publisher.[/bold green]")
+        for label, key in (("Active keys", "active_keys"), ("Added", "added"), ("Revoked", "revoked")):
+            if body.get(key):
+                console.print(f"{label}: " + ", ".join(f"{fp[:16]}..." for fp in body[key]))
+        console.print(f"[dim]Status: {api_url}/api/publishers/{body.get('namespace', namespace)}[/dim]")
+        return
+    console.print(
+        f"[red]Publisher check failed (HTTP {status}): "
+        f"{body.get('error') or body.get('result') or body}[/red]",
+        soft_wrap=True,
+    )
+    console.print(f"[dim]See {api_url}/publishers[/dim]")
+    sys.exit(EXIT_VERIFY_FAILED)
+
+
+@cli.command("sign")
+@click.argument("name")
+@click.option(
+    "--key", "-k", "key_path", type=click.Path(dir_okay=False), default=None,
+    help="Publisher key file (default: ~/.quantumshield/keys/publisher-ml-dsa-87.json).",
+)
+@click.option("--dry-run", is_flag=True, help="Sign and check locally, but do not submit.")
+def sign_cmd(name: str, key_path: str | None, dry_run: bool) -> None:
+    """Sign a model's file list as its publisher and submit the attestation.
+
+    NAME is author/model. The file list is fetched from QuantaMrkt, its
+    platform signature is checked, and the same SHA3-256 digest the platform
+    signs is signed with your ML-DSA-87 publisher key.
+    """
+    from pathlib import Path
+
+    from quantumshield.cli.config import get_api_url
+    from quantumshield.registry import local_verify as lv
+    from quantumshield.registry import publisher as pub
+
+    path = Path(key_path) if key_path else pub.DEFAULT_KEY_PATH
+    try:
+        pk, sk, key_ns = pub.load_key(path)
+    except lv.VerifyError as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_USAGE)
+    if pub.key_file_too_open(path.expanduser()):
+        console.print(f"[yellow]Warning: {path} is readable by other users; run chmod 600 on it.[/yellow]")
+
+    api_url = get_api_url()
+    try:
+        slug = lv.slug_for(name)
+        record = lv.fetch_signed_record(api_url, slug)
+        check = lv.check_record_signatures(record, lv.fetch_platform_keys(api_url))
+    except (ValueError, lv.VerifyError) as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+    if not check.ok:
+        console.print(
+            "[red]The registry's file list does not carry a valid platform signature; "
+            "refusing to sign it.[/red]",
+            soft_wrap=True,
+        )
+        sys.exit(EXIT_VERIFY_FAILED)
+
+    namespace = lv.model_namespace(record)
+    if key_ns and key_ns.lower() != namespace.lower():
+        console.print(
+            f"[yellow]Warning: this key was made for {key_ns}, but {slug} belongs to "
+            f"{namespace}; the registry only accepts keys of {namespace}.[/yellow]"
+        )
+
+    files = record.get("files") or []
+    try:
+        signature = pub.sign_digest(pk, sk, bytes.fromhex(check.digest_hex))
+    except lv.VerifyError as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+    console.print(
+        f"Signed {record.get('author', '')}/{record.get('name', slug)} {check.version}: "
+        f"{len(files)} files, message hash {check.digest_hex}",
+        soft_wrap=True,
+    )
+    if dry_run:
+        console.print("[yellow]--dry-run: not submitted.[/yellow]")
+        return
+
+    try:
+        status, body = pub.submit_publisher_attestation(api_url, slug, pk, signature, check.digest_hex)
+    except lv.VerifyError as exc:
+        console.print(f"[red]{exc}[/red]")
+        sys.exit(EXIT_VERIFY_FAILED)
+    if status in (200, 201) and body.get("ok"):
+        what = "already recorded" if body.get("duplicate") else "recorded"
+        console.print(
+            f"[bold green]Publisher attestation {what}[/bold green] as {body.get('signer_did')} "
+            f"({body.get('signed_at')})",
+            soft_wrap=True,
+        )
+        return
+    console.print(
+        f"[red]Attestation rejected (HTTP {status}): {body.get('error') or body}[/red]",
+        soft_wrap=True,
+    )
+    if body.get("how_to"):
+        console.print(f"[dim]See {api_url}{body['how_to']}[/dim]")
+    sys.exit(EXIT_VERIFY_FAILED)
 
 
 @cli.command("models")
