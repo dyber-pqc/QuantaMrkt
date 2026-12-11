@@ -29,6 +29,7 @@ import { createDualHasher, type DualHasher } from './hash-state';
 import { FileScanner, SCANNER_VERSION, worstStatus, type ScanStatus } from './model-scan';
 import { getPlatformSigner, toHex } from './pqc-signer';
 import { appendLogEntry } from './transparency';
+import { resyncFileLists, type ResyncResult } from './file-resync';
 
 export interface FileVerifyEnv {
   DB: D1Database;
@@ -76,6 +77,7 @@ export interface FileVerifyResult {
   bytes: number;
   by_status: Record<string, number>;
   versions_finalized: number;
+  file_lists?: ResyncResult;
   skipped?: string;
   error?: string;
 }
@@ -536,6 +538,14 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
     // Finalize first: a run that was cut short (time or CPU limit) leaves
     // versions whose files are all checked but no record written.
     result.versions_finalized = await finalizeVersions(db, 25);
+
+    // Refresh queued file lists before choosing files (one HF request each)
+    try {
+      const resync = await resyncFileLists(db, 30, env.HF_TOKEN);
+      if (resync.checked > 0 || resync.error) result.file_lists = resync;
+    } catch (err: any) {
+      result.file_lists = { checked: 0, versions_added: 0, unchanged: 0, failed: 0, error: err.message };
+    }
 
     const candidates = await pickCandidates(db, topModels);
     const revisions = new Map<string, string | null>();
