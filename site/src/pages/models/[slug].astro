@@ -14,7 +14,8 @@ let verificationRecord: any = null;
 let verificationQueued = false;
 if (db && latestVersionId) {
   const [fv, rec, q] = await Promise.all([
-    db.prepare(`SELECT file_id, status, sha3_256, sha256, hf_match, format, scan_status, scan_findings, error
+    db.prepare(`SELECT file_id, status, sha3_256, sha256, hf_match, format, scan_status, scan_findings, error,
+                       resume_offset, total_size
                 FROM file_verifications WHERE version_id = ?`).bind(latestVersionId).all(),
     db.prepare(`SELECT record_json, message_hash, created_at FROM verification_records
                 WHERE version_id = ? AND kind = 'files_v1' ORDER BY id DESC LIMIT 1`).bind(latestVersionId).first(),
@@ -627,7 +628,9 @@ quantumshield verify {model.author}/{model.name}</pre>
                             <span
                               class={`px-1.5 py-0.5 rounded border text-[10px] whitespace-nowrap ${scanBadge(node.check?.status === 'done' ? node.check?.scan_status : node.check ? 'not_scanned' : null).cls}`}
                               title={node.check ? (node.check.status !== 'done' ? `${node.check.status}: ${node.check.error ?? ''}` : (JSON.parse(node.check.scan_findings || '[]').join('\n') || node.check.format || '')) : 'Not checked yet'}
-                            >{node.check && node.check.status !== 'done' ? node.check.status.replace('_', ' ') : scanBadge(node.check?.scan_status).label}{node.check?.hf_match === 0 ? ' · hash differs from HF' : ''}</span>
+                            >{node.check?.status === 'partial' && node.check.total_size
+                                ? `hashing ${Math.floor((100 * (node.check.resume_offset ?? 0)) / node.check.total_size)}%`
+                                : node.check && node.check.status !== 'done' ? node.check.status.replace('_', ' ') : scanBadge(node.check?.scan_status).label}{node.check?.hf_match === 0 ? ' · hash differs from HF' : ''}</span>
                           )}
                         </td>
                         <td class="px-5 py-2 text-right">

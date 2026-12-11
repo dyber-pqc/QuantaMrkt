@@ -14,15 +14,18 @@
 //      hashes, and a signed verification record plus a transparency log
 //      entry are written
 //
-// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 2), a wall-clock
-// budget of ~11 minutes, and VERIFY_MAX_FILE_GB (default 1.5) per file.
-// Hashing in JavaScript measured 30-100 CPU-seconds per GB on Cloudflare
-// (it varies by machine), and a run is killed at 300 s of CPU, so a file
-// must fit in one run even on a slow machine;
-// larger files are recorded as too_large. Gated repos need HF_TOKEN.
+// Budgets (per run): VERIFY_BYTES_PER_RUN_GB (default 2) and a wall-clock
+// budget of ~11 minutes. Hashing in JavaScript measured 30-100 CPU-seconds
+// per GB on Cloudflare (it varies by machine) and a run is killed at 300 s
+// of CPU, so a run hashes about 2 GB. Files up to VERIFY_WHOLE_FILE_MB
+// (default 256) are hashed in one pass; larger ones, up to
+// VERIFY_MAX_FILE_GB (default 50), are hashed across runs: the hash state is
+// saved to D1 every VERIFY_CHECKPOINT_MB (default 256) and the next run
+// continues the download from there with an HTTP Range request (see
+// hash-state.ts). Gated repos need HF_TOKEN.
 
 import { sha3_256 } from '@noble/hashes/sha3.js';
-import { sha256 } from '@noble/hashes/sha2.js';
+import { createDualHasher, type DualHasher } from './hash-state';
 import { FileScanner, SCANNER_VERSION, worstStatus, type ScanStatus } from './model-scan';
 import { getPlatformSigner, toHex } from './pqc-signer';
 import { appendLogEntry } from './transparency';
@@ -33,6 +36,8 @@ export interface FileVerifyEnv {
   VERIFY_TOP_MODELS?: string;
   VERIFY_MAX_FILE_GB?: string;
   VERIFY_BYTES_PER_RUN_GB?: string;
+  VERIFY_WHOLE_FILE_MB?: string; // files up to this size are hashed in one pass
+  VERIFY_CHECKPOINT_MB?: string; // large files save their hash state this often
 }
 
 const GB = 1024 ** 3;
@@ -40,6 +45,10 @@ const WALL_BUDGET_MS = 11 * 60 * 1000;
 const MAX_FILES_PER_RUN = 120;
 const MAX_ATTEMPTS = 3;
 const LOCK_KEY = 'file_verify_lock';
+const MB = 1024 ** 2;
+// Smallest slice of a large file worth starting in a run; also covers the
+// scanner's prefix (64 MB of pickle, 32 MB of safetensors header).
+const MIN_SEGMENT = 128 * MB;
 
 interface Candidate {
   file_id: number;
@@ -51,6 +60,15 @@ interface Candidate {
   slug: string;
   hf_repo_id: string;
   attempts: number | null;
+  // existing verification row, for files hashed across runs
+  fv_status: string | null;
+  fv_revision: string | null;
+  resume_offset: number | null;
+  resume_state: string | null;
+  total_size: number | null;
+  format: string | null;
+  scan_status: string | null;
+  scan_findings: string | null;
 }
 
 export interface FileVerifyResult {
@@ -111,47 +129,68 @@ async function pickCandidates(db: D1Database, topModels: number): Promise<Candid
                             ORDER BY downloads DESC LIMIT ?))
        )
        SELECT f.id AS file_id, f.filename, f.size, f.sha3_256_hash AS hash, t.version_id, t.model_id,
-              t.slug, t.hf_repo_id, fv.attempts
+              t.slug, t.hf_repo_id, fv.attempts, fv.status AS fv_status, fv.revision AS fv_revision,
+              fv.resume_offset, fv.resume_state, fv.total_size, fv.format, fv.scan_status, fv.scan_findings
        FROM targets t
        JOIN model_files f ON f.version_id = t.version_id
        LEFT JOIN file_verifications fv ON fv.file_id = f.id
        WHERE fv.file_id IS NULL
           OR (fv.status = 'error' AND fv.attempts < ? AND fv.verified_at < datetime('now', '-1 hour'))
           OR (fv.status = 'gated' AND fv.verified_at < datetime('now', '-1 day'))
-       ORDER BY t.requested_at IS NULL, t.requested_at, t.downloads DESC, t.model_id, f.size
+          OR (fv.status = 'partial' AND fv.attempts < ?)
+       -- requested models first; then files already in progress
+       ORDER BY t.requested_at IS NULL, t.requested_at, COALESCE(fv.status = 'partial', 0) DESC,
+                t.downloads DESC, t.model_id, f.size
        LIMIT ?`,
     )
-    .bind(topModels, MAX_ATTEMPTS, MAX_FILES_PER_RUN)
+    .bind(topModels, MAX_ATTEMPTS, MAX_ATTEMPTS, MAX_FILES_PER_RUN)
     .all<Candidate>();
   return rows.results ?? [];
 }
 
 interface FileOutcome {
-  status: 'done' | 'error' | 'too_large' | 'gated' | 'missing' | 'deferred';
+  status: 'done' | 'error' | 'too_large' | 'gated' | 'missing' | 'deferred' | 'partial';
   error?: string;
   revision?: string;
   sha3?: string;
   sha2?: string;
-  bytes?: number;
+  bytes?: number; // file size (done)
+  progressBytes?: number; // bytes hashed in this run, when not `bytes`
   format?: string;
   scanStatus?: ScanStatus;
   findings?: string[];
 }
 
-async function hashFile(
+/** Throws unless the response is the 206 slice [start, ...] of a file of `total` bytes. */
+function checkRange(res: Response, start: number, total: number | null): number {
+  if (res.status !== 206) throw new Error(`expected a partial response (206), got HTTP ${res.status}`);
+  const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get('content-range') ?? '');
+  if (!m || Number(m[1]) !== start) throw new Error(`unexpected Content-Range: ${res.headers.get('content-range')}`);
+  if (total !== null && Number(m[3]) !== total) throw new Error(`file size changed: ${m[3]} bytes, was ${total}`);
+  return Number(m[3]);
+}
+
+async function verifyFile(
   env: FileVerifyEnv,
+  db: D1Database,
   c: Candidate,
   revision: string,
   deadline: number,
-  maxFile: number,
+  limits: { maxFile: number; wholeFile: number; checkpoint: number },
   remaining: number,
   onStart: () => Promise<void>,
 ): Promise<FileOutcome> {
+  const url = resolveUrl(c.hf_repo_id, revision, c.filename);
+  const resuming = c.fv_status === 'partial' && !!c.resume_state && (c.resume_offset ?? 0) > 0;
+  const offset = resuming ? c.resume_offset! : 0;
+  const headers = hfHeaders(env);
+  if (offset > 0) headers.Range = `bytes=${offset}-`;
+
   let res: Response;
   try {
-    res = await fetch(resolveUrl(c.hf_repo_id, revision, c.filename), { headers: hfHeaders(env), redirect: 'follow' });
+    res = await fetch(url, { headers, redirect: 'follow' });
   } catch (err: any) {
-    return { status: 'error', error: `fetch failed: ${err.message}`, revision };
+    return { status: resuming ? 'partial' : 'error', error: `fetch failed: ${err.message}`, revision };
   }
   if (res.status === 401 || res.status === 403) {
     await res.body?.cancel();
@@ -161,54 +200,148 @@ async function hashFile(
     await res.body?.cancel();
     return { status: 'missing', error: 'file not found at this revision', revision };
   }
-  if (!res.ok || !res.body) {
+  let total: number;
+  try {
+    if (!res.body || (offset === 0 && !res.ok)) throw new Error(`HTTP ${res.status}`);
+    total = offset > 0 ? checkRange(res, offset, c.total_size) : Number(res.headers.get('content-length') ?? 0);
+  } catch (err: any) {
     await res.body?.cancel();
-    return { status: 'error', error: `HTTP ${res.status}`, revision };
+    // a resumed file keeps its saved state; the attempt is counted
+    return { status: resuming ? 'partial' : 'error', error: err.message, revision };
   }
+
   // The registry's recorded size can be wrong (seeded data), so check the real one
-  const realSize = Number(res.headers.get('content-length') ?? 0);
-  if (realSize > maxFile) {
-    await res.body.cancel();
-    return { status: 'too_large', error: `${(realSize / GB).toFixed(1)} GB, over the per-file limit`, revision, bytes: undefined };
+  if (offset === 0 && total > limits.maxFile) {
+    await res.body!.cancel();
+    return { status: 'too_large', error: `${(total / GB).toFixed(1)} GB, over the ${(limits.maxFile / GB).toFixed(0)} GB per-file limit`, revision };
   }
-  if (realSize > remaining) {
-    await res.body.cancel();
-    return { status: 'deferred', revision }; // left for the next run
+
+  // Small files: one pass, hash and scan together
+  if (offset === 0 && total <= limits.wholeFile) {
+    if (total > remaining) {
+      await res.body!.cancel();
+      return { status: 'deferred', revision }; // left for the next run
+    }
+    await onStart();
+    const hasher = createDualHasher();
+    const scanner = new FileScanner(c.filename, c.size);
+    const reader = res.body!.getReader();
+    let bytes = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        hasher.update(value);
+        scanner.feed(value);
+        bytes += value.length;
+        if (Date.now() > deadline) {
+          await reader.cancel();
+          return { status: 'error', error: 'run time budget exceeded mid-file', revision };
+        }
+      }
+    } catch (err: any) {
+      return { status: 'error', error: `download interrupted: ${err.message}`, revision };
+    }
+    const { sha3, sha2 } = hasher.digest();
+    const scan = await scanner.finish();
+    // A size different from the registry's record is a registry discrepancy
+    // (reported, and visible as hf_match=false), not a property of the file.
+    if (c.size && bytes !== c.size) scan.findings.push(`size is ${bytes} bytes; registry recorded ${c.size}`);
+    return { status: 'done', revision, sha3, sha2, bytes, format: scan.format, scanStatus: scan.status, findings: scan.findings };
+  }
+
+  // Large files: hash from `offset` as far as this run's budget allows,
+  // saving the hash state every `checkpoint` bytes. A run killed for CPU
+  // loses at most one checkpoint interval; the next run resumes.
+  if (remaining < MIN_SEGMENT) {
+    await res.body!.cancel();
+    return { status: 'deferred', revision };
+  }
+  let hasher: DualHasher;
+  try {
+    hasher = createDualHasher(resuming ? c.resume_state : null);
+  } catch (err: any) {
+    await res.body!.cancel();
+    return { status: 'error', error: err.message, revision };
   }
   await onStart();
 
-  const h3 = sha3_256.create();
-  // Both hashes in JavaScript: Workers' native DigestStream measured slower
-  // in production (per-chunk write overhead), and there is no native SHA3.
-  const h2 = sha256.create();
-  const scanner = new FileScanner(c.filename, c.size);
-  const reader = res.body.getReader();
-  let bytes = 0;
+  // Scan once, from the start of the file (the first segment)
+  let scan: { format: string; status: ScanStatus; findings: string[] } | null = resuming
+    ? { format: c.format ?? 'unknown', status: (c.scan_status as ScanStatus) ?? 'not_scanned', findings: c.scan_findings ? JSON.parse(c.scan_findings) : [] }
+    : null;
+  const scanner = resuming ? null : new FileScanner(c.filename, c.size, { totalSize: total });
+  const readRange = async (start: number, end: number): Promise<Uint8Array> => {
+    const r = await fetch(url, { headers: { ...hfHeaders(env), Range: `bytes=${start}-${end}` }, redirect: 'follow' });
+    try {
+      checkRange(r, start, total);
+    } catch (err) {
+      await r.body?.cancel();
+      throw err;
+    }
+    return new Uint8Array(await r.arrayBuffer());
+  };
+  const finishScan = async () => {
+    if (scan || !scanner) return;
+    const s = await scanner.finish(readRange);
+    scan = { format: s.format, status: s.status, findings: s.findings };
+  };
+
+  let pos = offset;
+  let saved = offset;
+  const target = Math.min(total, offset + remaining);
+  const checkpoint = async (note: string | null) => {
+    if (pos === saved && note === null) return;
+    await finishScan();
+    await db
+      .prepare(
+        `UPDATE file_verifications SET status = 'partial', revision = ?,
+           attempts = CASE WHEN ? > COALESCE(resume_offset, 0) THEN 0 ELSE attempts END, error = ?,
+           resume_offset = ?, resume_state = ?, total_size = ?, size_bytes = ?,
+           format = ?, scan_status = ?, scan_findings = ?, verified_at = datetime('now')
+         WHERE file_id = ?`,
+      )
+      .bind(revision, pos, note, pos, hasher.save(), total, pos, scan!.format, scan!.status, JSON.stringify(scan!.findings), c.file_id)
+      .run();
+    saved = pos;
+  };
+
+  const reader = res.body!.getReader();
+  let interrupted: string | null = null;
   try {
-    for (;;) {
+    while (pos < target) {
       const { done, value } = await reader.read();
-      if (done) break;
-      h3.update(value);
-      h2.update(value);
-      scanner.feed(value);
-      bytes += value.length;
-      if (Date.now() > deadline) {
-        await reader.cancel();
-        return { status: 'error', error: 'run time budget exceeded mid-file', revision };
+      if (done) {
+        if (pos < total) interrupted = `download ended early at byte ${pos} of ${total}`;
+        break;
       }
+      // hash exactly up to the target, so the saved state matches `pos`
+      const take = value.length <= target - pos ? value : value.subarray(0, target - pos);
+      if (take.length === 0) break;
+      hasher.update(take);
+      if (scanner) scanner.feed(take);
+      pos += take.length;
+      if (scanner && pos >= MIN_SEGMENT) await finishScan(); // the prefix is enough
+      if (pos - saved >= limits.checkpoint) await checkpoint(null);
+      if (Date.now() > deadline) break;
     }
   } catch (err: any) {
-    return { status: 'error', error: `download interrupted: ${err.message}`, revision };
+    interrupted = `download interrupted: ${err.message}`;
   }
-  const sha2Hex = toHex(h2.digest());
-  const scan = await scanner.finish();
-  // A size different from the registry's record is a registry discrepancy
-  // (reported, and visible as hf_match=false), not a property of the file.
-  if (c.size && bytes !== c.size) scan.findings.push(`size is ${bytes} bytes; registry recorded ${c.size}`);
-  return {
-    status: 'done', revision, sha3: toHex(h3.digest()), sha2: sha2Hex, bytes,
-    format: scan.format, scanStatus: scan.status, findings: scan.findings,
-  };
+  if (pos < total || interrupted) await reader.cancel().catch(() => {});
+
+  if (pos === total && !interrupted) {
+    await finishScan();
+    const { sha3, sha2 } = hasher.digest();
+    const findings = [...scan!.findings];
+    if (c.size && total !== c.size) findings.push(`size is ${total} bytes; registry recorded ${c.size}`);
+    return {
+      status: 'done', revision, sha3, sha2, bytes: total, progressBytes: pos - offset,
+      format: scan!.format, scanStatus: scan!.status, findings,
+    };
+  }
+  await checkpoint(interrupted);
+  return { status: 'partial', revision, error: interrupted ?? undefined, progressBytes: pos - offset };
 }
 
 function recordStmt(db: D1Database, c: Candidate, o: FileOutcome, countAttempt = true): D1PreparedStatement {
@@ -231,7 +364,8 @@ function recordStmt(db: D1Database, c: Candidate, o: FileOutcome, countAttempt =
            WHEN COALESCE(file_verifications.hf_sha256, excluded.hf_sha256) IS NULL OR excluded.sha256 IS NULL THEN NULL
            WHEN COALESCE(file_verifications.hf_sha256, excluded.hf_sha256) = excluded.sha256 THEN 1 ELSE 0 END,
          format = excluded.format, scan_status = excluded.scan_status,
-         scan_findings = excluded.scan_findings, verified_at = excluded.verified_at`,
+         scan_findings = excluded.scan_findings, verified_at = excluded.verified_at,
+         resume_offset = NULL, resume_state = NULL`,
     )
     .bind(
       c.file_id, c.version_id, o.revision ?? null, o.status, o.error ?? null, o.sha3 ?? null, o.sha2 ?? null,
@@ -260,7 +394,7 @@ async function finalizeVersions(db: D1Database, limit: number): Promise<number> 
          AND NOT EXISTS (
            SELECT 1 FROM model_files f LEFT JOIN file_verifications fv ON fv.file_id = f.id
            WHERE f.version_id = mv.id
-             AND (fv.file_id IS NULL OR (fv.status = 'error' AND fv.attempts < ?))
+             AND (fv.file_id IS NULL OR (fv.status IN ('error', 'partial') AND fv.attempts < ?))
          )
        LIMIT ?`,
     )
@@ -390,8 +524,13 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
   }
   try {
     const topModels = Number(env.VERIFY_TOP_MODELS ?? 300);
-    const maxFile = Number(env.VERIFY_MAX_FILE_GB ?? 1.5) * GB;
-    const byteBudget = Number(env.VERIFY_BYTES_PER_RUN_GB ?? 2) * GB;
+    // whole bytes: the hashed prefix of a file must end on an exact offset
+    const limits = {
+      maxFile: Math.floor(Number(env.VERIFY_MAX_FILE_GB ?? 50) * GB),
+      wholeFile: Math.floor(Number(env.VERIFY_WHOLE_FILE_MB ?? 256) * MB),
+      checkpoint: Math.floor(Number(env.VERIFY_CHECKPOINT_MB ?? 256) * MB),
+    };
+    const byteBudget = Math.floor(Number(env.VERIFY_BYTES_PER_RUN_GB ?? 2) * GB);
     const deadline = started + WALL_BUDGET_MS;
 
     // Finalize first: a run that was cut short (time or CPU limit) leaves
@@ -403,45 +542,66 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
 
     for (const c of candidates) {
       if (Date.now() > deadline - 30_000) break;
-      if (c.size > maxFile) {
-        await recordStmt(db, c, { status: 'too_large', error: `larger than the ${env.VERIFY_MAX_FILE_GB ?? 1.5} GB per-file limit` }).run();
+      const remaining = byteBudget - result.bytes;
+      if (remaining <= 0) break;
+      if (c.size > limits.maxFile) {
+        await recordStmt(db, c, { status: 'too_large', error: `larger than the ${limits.maxFile / GB} GB per-file limit` }).run();
         result.by_status.too_large = (result.by_status.too_large ?? 0) + 1;
         continue;
       }
-      // Stop before a file that would exceed the byte budget, unless nothing
-      // has been hashed yet (so one big file per run still makes progress)
-      if (result.bytes > 0 && result.bytes + c.size > byteBudget) break;
 
-      if (!revisions.has(c.hf_repo_id)) {
-        try {
-          const r = await fetch(`https://huggingface.co/api/models/${c.hf_repo_id}/revision/main`, { headers: hfHeaders(env) });
-          revisions.set(c.hf_repo_id, r.ok ? ((await r.json()) as any).sha ?? null : null);
-        } catch {
-          revisions.set(c.hf_repo_id, null);
+      // A file in progress continues at the revision it started at
+      let revision: string | null | undefined = c.fv_status === 'partial' ? c.fv_revision : undefined;
+      if (!revision) {
+        if (!revisions.has(c.hf_repo_id)) {
+          try {
+            const r = await fetch(`https://huggingface.co/api/models/${c.hf_repo_id}/revision/main`, { headers: hfHeaders(env) });
+            revisions.set(c.hf_repo_id, r.ok ? ((await r.json()) as any).sha ?? null : null);
+          } catch {
+            revisions.set(c.hf_repo_id, null);
+          }
         }
+        revision = revisions.get(c.hf_repo_id);
       }
-      const revision = revisions.get(c.hf_repo_id);
       // The attempt is recorded when hashing starts: if the run is killed
-      // mid-file (CPU or time limit), the row stays as an error and the file
-      // is retried at most MAX_ATTEMPTS times instead of blocking every run.
+      // mid-file (CPU or time limit), the row records it, and the file is
+      // retried at most MAX_ATTEMPTS times instead of blocking every run.
+      // A file in progress keeps its saved state; checkpoints reset the count.
       let hashingStarted = false;
       const markStarted = async () => {
         hashingStarted = true;
-        await recordStmt(db, c, {
-          status: 'error', revision: revision ?? undefined,
-          error: 'run was cut short while hashing this file (CPU or time limit)',
-        }).run();
+        if (c.fv_status === 'partial') {
+          await db
+            .prepare(`UPDATE file_verifications SET attempts = attempts + 1, verified_at = datetime('now') WHERE file_id = ?`)
+            .bind(c.file_id)
+            .run();
+        } else {
+          await recordStmt(db, c, {
+            status: 'error', revision: revision ?? undefined,
+            error: 'run was cut short while hashing this file (CPU or time limit)',
+          }).run();
+        }
       };
-      const remaining = result.bytes > 0 ? byteBudget - result.bytes : maxFile;
       const outcome: FileOutcome = revision
-        ? await hashFile(env, c, revision, deadline, maxFile, remaining, markStarted)
+        ? await verifyFile(env, db, c, revision, deadline, limits, remaining, markStarted)
         : { status: 'error', error: 'could not resolve the repository revision' };
       if (outcome.status === 'deferred') break;
 
-      // the attempt was already counted when hashing started
-      await recordStmt(db, c, outcome, !hashingStarted).run();
+      if (outcome.status === 'partial') {
+        // state was saved by the checkpoints; a failure before hashing
+        // started still counts as an attempt
+        if (!hashingStarted) {
+          await db
+            .prepare(`UPDATE file_verifications SET attempts = attempts + 1, error = ?, verified_at = datetime('now') WHERE file_id = ?`)
+            .bind(outcome.error ?? null, c.file_id)
+            .run();
+        }
+      } else {
+        // the attempt was already counted when hashing started
+        await recordStmt(db, c, outcome, !hashingStarted).run();
+      }
       result.files_checked++;
-      result.bytes += outcome.bytes ?? 0;
+      result.bytes += outcome.progressBytes ?? outcome.bytes ?? 0;
       result.by_status[outcome.status] = (result.by_status[outcome.status] ?? 0) + 1;
     }
 

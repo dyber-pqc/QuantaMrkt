@@ -422,7 +422,14 @@ function concat(parts: Uint8Array[], total?: number): Uint8Array {
 }
 
 /** Central directory entries (name -> local header offset) from the file tail. */
-function readCentralDirectory(tail: Uint8Array, tailStart: number): { name: string; offset: number }[] | string {
+interface CentralEntry {
+  name: string;
+  offset: number;
+  method: number;
+  compSize: number;
+}
+
+function readCentralDirectory(tail: Uint8Array, tailStart: number): CentralEntry[] | string {
   let eocd = -1;
   for (let i = tail.length - 22; i >= Math.max(0, tail.length - 22 - 65535); i--) {
     if (readUint(tail, i, 4) === SIG_EOCD) {
@@ -443,17 +450,19 @@ function readCentralDirectory(tail: Uint8Array, tailStart: number): { name: stri
   }
   let p = cdOffset - tailStart;
   if (p < 0) return 'central directory outside the inspected tail';
-  const out: { name: string; offset: number }[] = [];
+  const out: CentralEntry[] = [];
   for (let i = 0; i < count; i++) {
     if (p + 46 > tail.length || readUint(tail, p, 4) !== SIG_CENTRAL) return 'malformed central directory';
     const nameLen = readUint(tail, p + 28, 2);
     const extraLen = readUint(tail, p + 30, 2);
     const commentLen = readUint(tail, p + 32, 2);
     let offset = readUint(tail, p + 42, 4);
+    const method = readUint(tail, p + 10, 2);
     const uncomp = readUint(tail, p + 24, 4);
     const comp = readUint(tail, p + 20, 4);
+    let compSize = comp;
     const name = utf8.decode(tail.subarray(p + 46, p + 46 + nameLen));
-    if (offset === 0xffffffff) {
+    if (offset === 0xffffffff || comp === 0xffffffff) {
       const extra = tail.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen);
       let q = 0;
       while (q + 4 <= extra.length) {
@@ -462,13 +471,16 @@ function readCentralDirectory(tail: Uint8Array, tailStart: number): { name: stri
         if (id === 0x0001) {
           let r = q + 4;
           if (uncomp === 0xffffffff) r += 8;
-          if (comp === 0xffffffff) r += 8;
-          offset = readUint(extra, r, 8);
+          if (comp === 0xffffffff) {
+            compSize = readUint(extra, r, 8);
+            r += 8;
+          }
+          if (offset === 0xffffffff) offset = readUint(extra, r, 8);
         }
         q += 4 + size;
       }
     }
-    out.push({ name, offset });
+    out.push({ name, offset, method, compSize });
     p += 46 + nameLen + extraLen + commentLen;
   }
   return out;
@@ -502,6 +514,28 @@ const WEIGHT_EXT_NOT_SCANNED: Record<string, string> = {
 };
 const PICKLE_EXT = new Set(['bin', 'pt', 'pth', 'ckpt', 'pkl', 'pickle', 'joblib', 'mar', 'th']);
 
+/** Bytes of a zip entry the scanner needs (0 = skip it). */
+function zipWants(name: string): number {
+  const n = name.toLowerCase();
+  if (n.endsWith('.pkl')) return PICKLE_LIMIT;
+  if (n.endsWith('.npy')) return 4096;
+  if (n.endsWith('config.json')) return TEXT_LIMIT;
+  return 0;
+}
+
+/** Reads bytes [start, end] (inclusive) of the file being scanned. */
+export type RangeReader = (start: number, end: number) => Promise<Uint8Array>;
+
+/** Most zip entries a range scan reads (each costs two requests). */
+const MAX_RANGE_ENTRIES = 40;
+
+interface ScanEntry {
+  name: string;
+  method: number;
+  compSize: number;
+  data?: Uint8Array;
+}
+
 export class FileScanner {
   private ext: string;
   private head: Uint8Array[] = [];
@@ -513,7 +547,19 @@ export class FileScanner {
   private tailLen = 0;
   private seen = 0;
 
-  constructor(private filename: string, private size: number) {
+  private prefixOnly: boolean;
+  private totalSize: number;
+
+  /**
+   * Streaming mode (default): feed() the whole file.
+   * Prefix mode (opts.totalSize): feed() only the start of the file (at
+   * least 64 MB, or all of it); finish(readRange) reads what else it needs,
+   * a zip's central directory and pickle entries, with range requests.
+   * Used for files hashed across several runs.
+   */
+  constructor(private filename: string, private size: number, opts: { totalSize?: number } = {}) {
+    this.prefixOnly = opts.totalSize !== undefined;
+    this.totalSize = opts.totalSize ?? 0;
     const base = filename.split('/').pop() ?? filename;
     this.ext = base.includes('.') ? base.split('.').pop()!.toLowerCase() : '';
     if (base === 'config.json' || this.ext === 'py') this.headLimit = TEXT_LIMIT;
@@ -525,14 +571,10 @@ export class FileScanner {
       const isZip = readUint(first, 0, 4) === SIG_LOCAL;
       this.kind = isZip ? 'zip' : 'other';
       if (isZip) {
-        this.zip = new ZipWalker((name) => {
-          const n = name.toLowerCase();
-          if (n.endsWith('.pkl')) return PICKLE_LIMIT;
-          if (n.endsWith('.npy')) return 4096;
-          if (n.endsWith('config.json')) return TEXT_LIMIT;
-          return 0;
-        });
-        for (const h of this.head) this.zip.feed(h);
+        if (!this.prefixOnly) {
+          this.zip = new ZipWalker(zipWants);
+          for (const h of this.head) this.zip.feed(h);
+        }
       } else if (first[0] === 0x80 || PICKLE_EXT.has(this.ext)) {
         this.headLimit = PICKLE_LIMIT;
       } else if (this.ext === 'safetensors') {
@@ -545,8 +587,8 @@ export class FileScanner {
       this.head.push(keep);
       this.headLen += keep.length;
     }
-    if (this.kind === 'zip') {
-      this.zip!.feed(chunk);
+    if (this.kind === 'zip' && this.zip) {
+      this.zip.feed(chunk);
       this.tail.push(chunk);
       this.tailLen += chunk.length;
       while (this.tail.length > 1 && this.tailLen - this.tail[0].length >= TAIL_LIMIT) {
@@ -556,8 +598,10 @@ export class FileScanner {
     this.seen += chunk.length;
   }
 
-  async finish(): Promise<ScanResult> {
+  async finish(readRange?: RangeReader): Promise<ScanResult> {
     const findings: string[] = [];
+    // file size: everything fed, or (prefix mode) the size the server reported
+    const total = this.prefixOnly ? this.totalSize : this.seen;
     const head = concat(this.head, this.headLen);
     const base = (this.filename.split('/').pop() ?? '').toLowerCase();
     const result = (format: string, status: ScanStatus, customCode = false): ScanResult => ({
@@ -581,7 +625,14 @@ export class FileScanner {
       return result('json', 'not_applicable');
     }
 
-    if (this.kind === 'zip') return this.finishZip(findings, result);
+    if (this.kind === 'zip') {
+      if (!this.prefixOnly) return this.finishZip(findings, result);
+      if (!readRange) {
+        findings.push('large zip archive: no range reader to inspect its entries');
+        return result('zip', 'not_scanned');
+      }
+      return this.finishZipByRanges(readRange, total, findings, result);
+    }
 
     // Compiled Core ML bundles (.mlmodelc / .mlpackage): no Python code path
     if (/\.(mlmodelc|mlpackage)\//i.test(this.filename)) return result('coreml', 'not_scanned');
@@ -590,13 +641,13 @@ export class FileScanner {
     if (this.ext === 'safetensors') {
       if (head.length < 8) return (findings.push('file too short for safetensors'), result('safetensors', 'suspicious'));
       const n = readUint(head, 0, 8);
-      if (n > 32 * MB || 8 + n > this.seen) {
+      if (n > 32 * MB || 8 + n > total) {
         findings.push(`implausible safetensors header length ${n}`);
         return result('safetensors', 'suspicious');
       }
       try {
         const header = JSON.parse(utf8.decode(head.subarray(8, 8 + n)));
-        const dataLen = this.seen - 8 - n;
+        const dataLen = total - 8 - n;
         let maxEnd = 0;
         for (const [k, v] of Object.entries<any>(header)) {
           if (k === '__metadata__') continue;
@@ -633,7 +684,7 @@ export class FileScanner {
         findings.push(`pickle could not be parsed: ${scan.error}`);
         return result('pickle', 'suspicious');
       }
-      if (this.seen > PICKLE_LIMIT && scan.pickles < 2) findings.push('pickle larger than the scanned limit');
+      if (total > PICKLE_LIMIT && scan.pickles < 2) findings.push('pickle larger than the scanned limit');
       const status = classifyImports(scan.imports, 'pickle', findings);
       return result('pickle', status);
     }
@@ -677,11 +728,7 @@ export class FileScanner {
       findings.push(zip.error);
       return result('zip', 'not_scanned');
     }
-    const isKeras = this.ext === 'keras';
-    const isNpz = this.ext === 'npz';
-    const format = isKeras ? 'keras' : isNpz ? 'npz' : 'torch-zip';
     let status: ScanStatus = 'clean';
-    let customCode = false;
 
     // Every pickle the central directory points to must be one we scanned
     const tail = concat(this.tail, this.tailLen);
@@ -699,8 +746,88 @@ export class FileScanner {
       }
     }
 
+    return this.scanZipEntries(zip.entries, status, findings, result);
+  }
+
+  /**
+   * Zip scan from the central directory, for files fed in prefix mode.
+   * Loaders (torch.load, numpy, Keras) find entries through the central
+   * directory, so each entry the scanner wants is read at the offset the
+   * directory gives, and its local header must name the same file. Unlike
+   * the streaming walk, entries no loader looks at are not cross-checked.
+   */
+  private async finishZipByRanges(
+    readRange: RangeReader,
+    total: number,
+    findings: string[],
+    result: (f: string, s: ScanStatus, c?: boolean) => ScanResult,
+  ): Promise<ScanResult> {
+    const fail = (msg: string) => {
+      findings.push(msg);
+      return result('zip', 'not_scanned');
+    };
+    let cd: CentralEntry[] | string;
+    try {
+      const tailStart = Math.max(0, total - TAIL_LIMIT);
+      cd = readCentralDirectory(await readRange(tailStart, total - 1), tailStart);
+    } catch (err: any) {
+      return fail(`zip central directory could not be read: ${err.message}`);
+    }
+    if (typeof cd === 'string') {
+      findings.push(`zip central directory: ${cd}`);
+      return result('zip', 'suspicious');
+    }
+    let status: ScanStatus = 'clean';
+    const wanted = cd.filter((e) => zipWants(e.name) > 0);
+    if (wanted.length > MAX_RANGE_ENTRIES) {
+      findings.push(`${wanted.length} entries to inspect; only the first ${MAX_RANGE_ENTRIES} were read`);
+      status = 'not_scanned';
+    }
+    const entries: ScanEntry[] = [];
+    try {
+      for (const e of wanted.slice(0, MAX_RANGE_ENTRIES)) {
+        if (e.offset + 30 > total) {
+          findings.push(`${e.name}: central directory offset is past the end of the file`);
+          status = worstStatus(status, 'suspicious');
+          continue;
+        }
+        const h = await readRange(e.offset, e.offset + 29);
+        if (readUint(h, 0, 4) !== SIG_LOCAL) {
+          findings.push(`${e.name}: no local header at the offset the central directory gives`);
+          status = worstStatus(status, 'suspicious');
+          continue;
+        }
+        const nameLen = readUint(h, 26, 2);
+        const extraLen = readUint(h, 28, 2);
+        const take = Math.min(e.compSize, zipWants(e.name));
+        const body = await readRange(e.offset + 30, e.offset + 30 + nameLen + extraLen + Math.max(take, 1) - 1);
+        const localName = utf8.decode(body.subarray(0, nameLen));
+        if (localName !== e.name) {
+          findings.push(`central directory entry ${e.name} points at a local entry named ${localName}`);
+          status = worstStatus(status, 'suspicious');
+          continue;
+        }
+        const data = body.subarray(nameLen + extraLen, nameLen + extraLen + take);
+        entries.push({ name: e.name, method: e.method, compSize: e.compSize, data });
+      }
+    } catch (err: any) {
+      return fail(`zip entries could not be read: ${err.message}`);
+    }
+    return this.scanZipEntries(entries, status, findings, result);
+  }
+
+  private async scanZipEntries(
+    entries: ScanEntry[],
+    status: ScanStatus,
+    findings: string[],
+    result: (f: string, s: ScanStatus, c?: boolean) => ScanResult,
+  ): Promise<ScanResult> {
+    const isKeras = this.ext === 'keras';
+    const isNpz = this.ext === 'npz';
+    const format = isKeras ? 'keras' : isNpz ? 'npz' : 'torch-zip';
+    let customCode = false;
     let pickles = 0;
-    for (const entry of zip.entries) {
+    for (const entry of entries) {
       if (!entry.data) continue;
       let data = entry.data;
       if (entry.method === 8) data = await inflateRaw(data, PICKLE_LIMIT);

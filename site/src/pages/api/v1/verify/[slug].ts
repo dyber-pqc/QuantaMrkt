@@ -50,7 +50,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
     const files = await db
       .prepare(`SELECT f.filename, f.sha3_256_hash, f.size, fv.status AS v_status, fv.sha3_256 AS v_sha3,
                 fv.sha256 AS v_sha256, fv.hf_sha256, fv.hf_match, fv.revision, fv.format, fv.scan_status,
-                fv.scan_findings, fv.verified_at, fv.error AS v_error
+                fv.scan_findings, fv.verified_at, fv.error AS v_error, fv.resume_offset, fv.total_size
                 FROM model_files f LEFT JOIN file_verifications fv ON fv.file_id = f.id
                 WHERE f.version_id = ? ORDER BY f.filename`)
       .bind(version.id)
@@ -165,6 +165,8 @@ export const GET: APIRoute = async ({ params, locals }) => {
                 scan_findings: f.scan_findings ? JSON.parse(f.scan_findings) : [],
                 verified_at: f.verified_at,
                 error: f.v_status === 'done' ? null : f.v_error,
+                // hashing across several runs: bytes hashed so far
+                ...(f.v_status === 'partial' ? { progress: { bytes_hashed: f.resume_offset, total_bytes: f.total_size } } : {}),
               }
             : { status: 'pending', independently_hashed: false },
         };
