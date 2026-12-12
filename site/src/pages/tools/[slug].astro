@@ -3,6 +3,7 @@ import MarketingLayout from '../../layouts/MarketingLayout.astro';
 import { getModelBySlug } from '../../lib/db';
 import {
   CATALOG_TOOLS,
+  TOOLS_REPO,
   actionWorkflow,
   catalogTool,
   githubBlobUrl,
@@ -56,7 +57,13 @@ const signedFiles: { filename: string; hash: string; size: number }[] = (model?.
 const signedNames = new Set(signedFiles.map((f) => f.filename));
 const unsignedFiles = tool.files.filter((f) => !signedNames.has(f));
 const signatures: any[] = (model?.signatures ?? []).slice().sort((a: any, b: any) => (b.signed_at ?? '').localeCompare(a.signed_at ?? ''));
-const activeSig = signatures.find((s) => s.attestation_type === 'pqc_registry') ?? null;
+const activeSig =
+  signatures.find((s) => s.attestation_type === 'pqc_registry' && s.version_id === latestVersion?.id) ??
+  signatures.find((s) => s.attestation_type === 'pqc_registry') ??
+  null;
+const versionName = new Map<number, string>((model?.versions ?? []).map((v: any) => [v.id, v.version]));
+// links and checks use the commit the signed hashes come from
+const ref = tool.ref;
 const totalSize = signedFiles.reduce((n, f) => n + (f.size || 0), 0);
 
 const classes = tool.api.filter((a) => a.kind === 'class' || a.kind === 'enum');
@@ -87,9 +94,22 @@ const exampleId = (p: string) => 'ex-' + p.replace(/[^\w]+/g, '-');
 const title = `${tool.package}: ${model?.name ?? tool.description}`;
 const filesJson = JSON.stringify({
   dir: tool.dir,
-  files: signedFiles.map((f) => ({ name: f.filename, hash: f.hash, raw: githubRawUrl(tool!.dir, f.filename) })),
+  files: signedFiles.map((f) => ({ name: f.filename, hash: f.hash, raw: githubRawUrl(tool!.dir, f.filename, ref) })),
   extra: unsignedFiles,
 }).replace(/</g, '\\u003c');
+// What the active signature covers, for checking it in the browser
+const sigJson = activeSig
+  ? JSON.stringify({
+      slug: model.slug,
+      version: versionName.get(activeSig.version_id) ?? latestVersion?.version ?? '',
+      files: (model.files ?? [])
+        .filter((f: any) => f.version_id === activeSig.version_id)
+        .map((f: any) => ({ filename: f.filename, hash: f.sha3_256_hash, size: f.size })),
+      signature_hex: activeSig.signature_hex,
+      message_hash: activeSig.message_hash,
+      public_key_hex: activeSig.public_key_hex,
+    }).replace(/</g, '\\u003c')
+  : 'null';
 ---
 
 <MarketingLayout
@@ -272,7 +292,7 @@ const filesJson = JSON.stringify({
             <div id={exampleId(ex.path)} class="scroll-mt-36">
               <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                 <h3 class="text-base font-semibold text-white">{ex.title}</h3>
-                <a href={githubBlobUrl(tool!.dir, ex.path)} target="_blank" rel="noopener" class="font-mono text-[11px] text-gray-500 hover:text-electric">{ex.path} ↗</a>
+                <a href={githubBlobUrl(tool!.dir, ex.path, ref)} target="_blank" rel="noopener" class="font-mono text-[11px] text-gray-500 hover:text-electric">{ex.path} ↗</a>
               </div>
               {ex.description && <p class="mb-3 max-w-3xl text-sm text-gray-400">{ex.description}</p>}
               <div class="code-block">
@@ -414,7 +434,7 @@ const filesJson = JSON.stringify({
           <h2 class="text-sm font-semibold text-white">Check these files against GitHub</h2>
           <p class="mt-1 text-sm text-gray-400">
             {signedFiles.length > 0
-              ? <>The registry signed this list of {signedFiles.length} files ({formatSize(totalSize)}) and their SHA3-256 hashes{latestVersion ? <> as version <code class="text-gray-200">{latestVersion.version}</code></> : ''}. Your browser can download each file from GitHub, hash it and compare.</>
+              ? <>The registry signed this list of {signedFiles.length} files ({formatSize(totalSize)}) and their SHA3-256 hashes{latestVersion ? <> as version <code class="text-gray-200">{latestVersion.version}</code></> : ''}. Your browser can download each file from GitHub{ref ? <> at commit <a href={`${TOOLS_REPO}/tree/${ref}/tools/${tool!.dir}`} target="_blank" rel="noopener" class="font-mono text-gray-200 hover:text-electric">{ref.slice(0, 7)}</a></> : ''}, hash it and compare.</>
               : <>This tool has no signed file list in the registry yet.</>}
           </p>
         </div>
@@ -431,7 +451,7 @@ const filesJson = JSON.stringify({
           <tbody class="divide-y divide-white/5">
             {signedFiles.map((f) => (
               <tr data-file={f.filename}>
-                <td class="px-4 py-2 font-mono text-[12px]"><a href={githubBlobUrl(tool!.dir, f.filename)} target="_blank" rel="noopener" class="text-gray-200 hover:text-electric">{f.filename}</a></td>
+                <td class="px-4 py-2 font-mono text-[12px]"><a href={githubBlobUrl(tool!.dir, f.filename, ref)} target="_blank" rel="noopener" class="text-gray-200 hover:text-electric">{f.filename}</a></td>
                 <td class="whitespace-nowrap px-4 py-2 text-right font-mono text-[11px] text-gray-500">{formatSize(f.size)}</td>
                 <td class="px-4 py-2 font-mono text-[11px] text-gray-500" title={f.hash}>{f.hash.slice(0, 16)}…{f.hash.slice(-8)}</td>
                 <td class="file-status whitespace-nowrap px-4 py-2 text-[11px] text-gray-600">not checked</td>
@@ -439,7 +459,7 @@ const filesJson = JSON.stringify({
             ))}
             {unsignedFiles.map((f) => (
               <tr>
-                <td class="px-4 py-2 font-mono text-[12px]"><a href={githubBlobUrl(tool!.dir, f)} target="_blank" rel="noopener" class="text-gray-400 hover:text-electric">{f}</a></td>
+                <td class="px-4 py-2 font-mono text-[12px]"><a href={githubBlobUrl(tool!.dir, f, ref)} target="_blank" rel="noopener" class="text-gray-400 hover:text-electric">{f}</a></td>
                 <td class="px-4 py-2"></td>
                 <td class="px-4 py-2 text-[11px] text-yellow-500/80">In the repository, not in the signed list</td>
                 <td class="px-4 py-2"></td>
@@ -469,9 +489,16 @@ const filesJson = JSON.stringify({
                 {activeSig.signature_hex && <><dt class="text-gray-500">Signature</dt><dd class="font-mono text-gray-300">{(activeSig.signature_hex.length / 2).toLocaleString()} bytes, {activeSig.signature_hex.slice(0, 24)}…</dd></>}
               </dl>
             </div>
-            <button type="button" id="verify-sig" data-slug={model?.slug} class="btn-secondary flex-shrink-0 text-sm">Verify signature</button>
+            <button type="button" id="verify-sig" class="btn-secondary flex-shrink-0 text-sm">Verify in your browser</button>
           </div>
+          <p class="mt-4 text-[12px] text-gray-500">
+            The check runs here, not on our server: it rebuilds the signed message from the file list, hashes it with
+            SHA3-256 and verifies the ML-DSA-87 signature against the key published at
+            <a href="/.well-known/pqc-public-key" class="font-mono text-gray-400 hover:text-electric">/.well-known/pqc-public-key</a>.
+          </p>
+          <ol id="verify-sig-steps" class="mt-3 hidden space-y-1 text-[12px]"></ol>
           <p id="verify-sig-result" class="mt-4 hidden rounded-lg border px-4 py-3 text-sm"></p>
+          <script type="application/json" id="tool-sig" set:html={sigJson} />
         </div>
       ) : (
         <p class="rounded-xl border border-white/5 bg-navy-800 p-5 text-sm text-gray-400">This tool has no active registry signature yet.</p>
@@ -484,7 +511,8 @@ const filesJson = JSON.stringify({
               const l = sigLabel(s.attestation_type);
               return (
                 <li class="flex flex-wrap items-center gap-3 px-4 py-3 text-[12px]">
-                  <span class:list={['rounded-md border px-2 py-0.5 text-[11px]', l.cls]}>{l.label}</span>
+                  <span class:list={['rounded-md border px-2 py-0.5 text-[11px]', l.cls]}>{s === activeSig ? 'Active registry signature' : s.attestation_type === 'pqc_registry' ? 'Earlier version' : l.label}</span>
+                  {versionName.get(s.version_id) && <span class="font-mono text-gray-300">v{versionName.get(s.version_id)}</span>}
                   <span class="font-mono text-gray-400">{s.algorithm}</span>
                   <span class="font-mono text-gray-500">{s.signed_at}</span>
                   {s.message_hash && <span class="ml-auto hidden font-mono text-gray-600 md:inline" title={s.message_hash}>{s.message_hash.slice(0, 20)}…</span>}
@@ -538,8 +566,10 @@ const filesJson = JSON.stringify({
 
 <script>
   import { sha3_256 } from '@noble/hashes/sha3.js';
+  import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js';
+  import { canonicalModelMessage, fromHex, toHex } from '../../lib/pqc-signer';
 
-  const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  const hex = toHex;
 
   // Tabs (the hash keeps the tab across reloads and links)
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.tab-btn'));
@@ -663,34 +693,58 @@ const filesJson = JSON.stringify({
     }
   });
 
-  // Verify the registry signature server-side
+  // Verify the registry signature in the browser
+  const sig = JSON.parse(document.getElementById('tool-sig')?.textContent ?? 'null') as {
+    slug: string;
+    version: string;
+    files: { filename: string; hash: string; size: number }[];
+    signature_hex: string;
+    message_hash: string;
+    public_key_hex: string | null;
+  } | null;
   const sigBtn = document.getElementById('verify-sig') as HTMLButtonElement | null;
+  const sigSteps = document.getElementById('verify-sig-steps');
   const sigResult = document.getElementById('verify-sig-result');
   sigBtn?.addEventListener('click', async () => {
+    if (!sig || !sigSteps || !sigResult) return;
     sigBtn.disabled = true;
     sigBtn.textContent = 'Verifying…';
+    sigSteps.innerHTML = '';
+    sigSteps.classList.remove('hidden');
+    const step = (ok: boolean, text: string) => {
+      const li = document.createElement('li');
+      li.className = ok ? 'text-quantum' : 'text-red-400';
+      li.textContent = `${ok ? '✓' : '✗'} ${text}`;
+      sigSteps.appendChild(li);
+      return ok;
+    };
+    let valid = false;
     try {
-      const res = await fetch(`/api/models/${sigBtn.dataset.slug}/verify`);
-      const j: any = await res.json();
-      sigResult?.classList.remove('hidden');
-      if (sigResult) {
-        if (j.pqc_verified) {
-          sigResult.className = 'mt-4 rounded-lg border border-quantum/20 bg-quantum/5 px-4 py-3 text-sm text-quantum';
-          const sig = j.pqc_signatures?.[0];
-          sigResult.textContent = `Valid ${sig?.algorithm ?? 'ML-DSA'} signature from ${sig?.signer_did ?? 'the registry'} over ${j.file_integrity?.total_files ?? 0} files.`;
-        } else {
-          sigResult.className = 'mt-4 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300';
-          sigResult.textContent = j.error || 'The signature did not verify.';
-        }
-      }
-    } catch {
-      if (sigResult) {
-        sigResult.classList.remove('hidden');
-        sigResult.textContent = 'Verification request failed.';
-      }
-    } finally {
-      sigBtn.disabled = false;
-      sigBtn.textContent = 'Verify again';
+      const published = (await (await fetch('/.well-known/pqc-public-key', { cache: 'no-store' })).json()) as { public_key_hex: string };
+      const keyHex = published.public_key_hex.trim().toLowerCase();
+      const fingerprint = toHex(sha3_256(fromHex(keyHex))).slice(0, 16);
+      const sameKey = !sig.public_key_hex || sig.public_key_hex.trim().toLowerCase() === keyHex;
+      step(sameKey, sameKey
+        ? `Fetched the registry's published ML-DSA-87 key (fingerprint ${fingerprint}…)`
+        : 'The signature names a different key than the one published now');
+      const message = canonicalModelMessage(sig.slug, sig.version, sig.files);
+      const digest = sha3_256(new TextEncoder().encode(message));
+      const hashOk = step(toHex(digest) === sig.message_hash,
+        `Rebuilt the signed message (${sig.files.length} files of version ${sig.version}) and its SHA3-256 matches the recorded hash`);
+      const sigOk = step(ml_dsa87.verify(fromHex(sig.signature_hex), digest, fromHex(keyHex)),
+        `ML-DSA-87 signature (${(sig.signature_hex.length / 2).toLocaleString()} bytes) verifies with that key`);
+      valid = sameKey && hashOk && sigOk;
+    } catch (err: any) {
+      step(false, `Could not complete the check: ${err.message}`);
     }
+    sigResult.classList.remove('hidden');
+    sigResult.className = valid
+      ? 'mt-4 rounded-lg border border-quantum/20 bg-quantum/5 px-4 py-3 text-sm text-quantum'
+      : 'mt-4 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300';
+    sigResult.textContent = valid
+      ? `Valid: the registry signed exactly these ${sig.files.length} files and hashes as ${sig.slug} ${sig.version}.`
+      : 'The signature did not verify.';
+    sigBtn.disabled = false;
+    sigBtn.textContent = 'Verify again';
   });
 </script>

@@ -30,6 +30,7 @@ import { FileScanner, SCANNER_VERSION, worstStatus, type ScanStatus } from './mo
 import { getPlatformSigner, toHex } from './pqc-signer';
 import { appendLogEntry } from './transparency';
 import { resyncFileLists, type ResyncResult } from './file-resync';
+import { resyncToolVersions, type ToolResyncResult } from './tool-resync';
 
 export interface FileVerifyEnv {
   DB: D1Database;
@@ -90,6 +91,7 @@ export interface FileVerifyResult {
   by_status: Record<string, number>;
   versions_finalized: number;
   file_lists?: ResyncResult;
+  tool_versions?: ToolResyncResult;
   skipped?: string;
   error?: string;
 }
@@ -592,6 +594,14 @@ export async function runFileVerification(env: FileVerifyEnv): Promise<FileVerif
     // Finalize first: a run that was cut short (time or CPU limit) leaves
     // versions whose files are all checked but no record written.
     result.versions_finalized = await finalizeVersions(db, 25);
+
+    // Sign a new version for any PQC tool whose committed files changed
+    try {
+      const tools = await resyncToolVersions(db);
+      if (tools.versions_added > 0 || tools.error) result.tool_versions = tools;
+    } catch (err: any) {
+      result.tool_versions = { checked: 0, versions_added: 0, error: err.message };
+    }
 
     // Refresh queued file lists before choosing files (one HF request each)
     try {

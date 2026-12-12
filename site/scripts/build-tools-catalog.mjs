@@ -7,6 +7,7 @@
 //   node scripts/build-tools-catalog.mjs
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +110,40 @@ function trackedFiles(dir) {
   };
   walk(join(TOOLS, dir));
   return files.sort();
+}
+
+// ---- signed content: SHA3-256 of each file as committed ----
+
+/**
+ * The last commit that touched tools/<dir>, and every file's SHA3-256 and
+ * size as stored in that commit (the bytes GitHub serves, LF line endings),
+ * not the working copy, which a Windows checkout may hold with CRLF.
+ */
+function committedHashes(dir, files) {
+  try {
+    const ref = execFileSync('git', ['log', '-1', '--format=%H', '--', `tools/${dir}`], { cwd: REPO, encoding: 'utf8' }).trim();
+    if (!ref) return null;
+    const dirty = execFileSync('git', ['status', '--porcelain', '--', `tools/${dir}`], { cwd: REPO, encoding: 'utf8' }).trim();
+    if (dirty) console.warn(`tools catalog: tools/${dir} has uncommitted changes; hashes are of commit ${ref.slice(0, 12)}`);
+    const input = files.map((f) => `${ref}:tools/${dir}/${f}`).join('\n') + '\n';
+    const out = execFileSync('git', ['cat-file', '--batch'], { cwd: REPO, input, maxBuffer: 256 * 1024 * 1024 });
+    const hashes = [];
+    let pos = 0;
+    for (const path of files) {
+      const nl = out.indexOf(0x0a, pos);
+      const header = out.subarray(pos, nl).toString('utf8');
+      const m = header.match(/^[0-9a-f]+ blob (\d+)$/);
+      if (!m) throw new Error(`git cat-file: ${header}`);
+      const size = Number(m[1]);
+      const blob = out.subarray(nl + 1, nl + 1 + size);
+      hashes.push({ path, sha3_256: createHash('sha3-256').update(blob).digest('hex'), size });
+      pos = nl + 1 + size + 1; // blob, then a newline
+    }
+    return { ref, hashes };
+  } catch (err) {
+    console.warn(`tools catalog: no committed hashes for tools/${dir}: ${err.message}`);
+    return null;
+  }
 }
 
 // ---- Python source ----
@@ -313,6 +348,7 @@ for (const dir of readdirSync(TOOLS).sort()) {
 
   const extras = {};
   for (const [k, v] of Object.entries(project['optional-dependencies'] ?? {})) extras[k] = v;
+  const committed = committedHashes(dir, files);
 
   tools.push({
     dir,
@@ -333,6 +369,9 @@ for (const dir of readdirSync(TOOLS).sort()) {
     api,
     action,
     files,
+    // commit the hashes come from; links and in-browser checks use it
+    ref: committed?.ref ?? null,
+    file_hashes: committed?.hashes ?? [],
     stats: {
       source_files: sourceFiles.length,
       source_lines: sourceLines,

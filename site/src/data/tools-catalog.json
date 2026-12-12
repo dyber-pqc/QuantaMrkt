@@ -450,6 +450,134 @@
     "tests/test_vault_lock.py",
     "tests/test_vault_persistence.py"
    ],
+   "ref": "1f28c70b5443781ab9058fd233eaeca04d2a597c",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "70f41b1ab54e1ed5178a547bc1ff8cde375865418c169d71017180621a5e62c8",
+     "size": 11135
+    },
+    {
+     "path": "examples/basic_usage.py",
+     "sha3_256": "4c26037adcd853b60471c3dfc9f206a4cf8c17653ab15bf4404e8793ee69a923",
+     "size": 1509
+    },
+    {
+     "path": "examples/env_shim_demo.py",
+     "sha3_256": "df834bbe8f28379652f874640e2bf69d0b6638236e20a8fb6dc4344fb81b3a40",
+     "size": 894
+    },
+    {
+     "path": "examples/langchain_integration.py",
+     "sha3_256": "66942d31c1bad81b27ffdcfcbe5cd2401283f130f423538f728876b71455fbf3",
+     "size": 1180
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "8d1422c660a32aaaca1b14e9eb343185dd868b4cfb659cc5cee26a02cbf10107",
+     "size": 1318
+    },
+    {
+     "path": "src/pqc_agent_wallet/__init__.py",
+     "sha3_256": "5a5634cc00a3d1b57650221cc571d29f9da1e74eb3bbd814594b5c7df5f470bf",
+     "size": 845
+    },
+    {
+     "path": "src/pqc_agent_wallet/audit.py",
+     "sha3_256": "01153ef41cf373471eef45330dc63b0c89827911dd90f03e33dc65aa31910161",
+     "size": 3927
+    },
+    {
+     "path": "src/pqc_agent_wallet/credential.py",
+     "sha3_256": "95f8fc7504f8a5db2fb0860765204635fbd081897dad17316fc35f87163490c9",
+     "size": 1547
+    },
+    {
+     "path": "src/pqc_agent_wallet/errors.py",
+     "sha3_256": "03e7b20d6f43d085888495fc181736caa327edcdfdb669fd96eb90239f2746d8",
+     "size": 675
+    },
+    {
+     "path": "src/pqc_agent_wallet/integrations/__init__.py",
+     "sha3_256": "7691d65da5d88de6a9416234ec6aabcc78cb4148c0c8f119491f13cf0c469f21",
+     "size": 401
+    },
+    {
+     "path": "src/pqc_agent_wallet/integrations/env_shim.py",
+     "sha3_256": "01d9c76fc16cfd692c08db5d267efae894179bd3ea8790da2331f32a312c5944",
+     "size": 1455
+    },
+    {
+     "path": "src/pqc_agent_wallet/integrations/langchain.py",
+     "sha3_256": "77c9ab22a73bcc15769195c6764ba0a533dcda5c312c1db810437d985a5f3dbf",
+     "size": 1160
+    },
+    {
+     "path": "src/pqc_agent_wallet/kdf.py",
+     "sha3_256": "c7aa2961cabb9fa3ee34981c764bbdb684d2610e748dcf53f87019177193bbf6",
+     "size": 708
+    },
+    {
+     "path": "src/pqc_agent_wallet/vault.py",
+     "sha3_256": "52efffcd05fc7386a521cc8b5f8e44f45b08fb3f1002993c75541db835230931",
+     "size": 15497
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "418e8ab950f5c8a4f5f8523827bf9842f31fd4f2b00c72c8d10095038c7365c5",
+     "size": 685
+    },
+    {
+     "path": "tests/test_audit.py",
+     "sha3_256": "238194405a204a1ab0126e6da941ab37a657b1ca0bb81221343b9058012ace26",
+     "size": 2499
+    },
+    {
+     "path": "tests/test_credential.py",
+     "sha3_256": "89e05075c5e49a1575090360c6c5c3df3e64dfe5e3b7c2a865223e80645ca820",
+     "size": 888
+    },
+    {
+     "path": "tests/test_integrations.py",
+     "sha3_256": "ea1ad852809b3ca9df3548cb8f2c13ef685dc0e235e7ab386f9d146c95252226",
+     "size": 1877
+    },
+    {
+     "path": "tests/test_kdf.py",
+     "sha3_256": "aefc5c5d687b970ac1348a81babd77963c0bba50c04374b4201c8d1f5f948204",
+     "size": 1007
+    },
+    {
+     "path": "tests/test_kem_wallet.py",
+     "sha3_256": "78733cccce036e6f065c98dbceb275c1a6dea210c7170fcb857f8f82779e9442",
+     "size": 2453
+    },
+    {
+     "path": "tests/test_vault_crud.py",
+     "sha3_256": "06391e1fda2f50ebdd6e0c8d1c8670336354ba4ae4a51587cf4a44d60450f261",
+     "size": 2561
+    },
+    {
+     "path": "tests/test_vault_lock.py",
+     "sha3_256": "83359f9ee1d1740921015a8a4eafd36cbab67acd361473146ba73896bd664de0",
+     "size": 912
+    },
+    {
+     "path": "tests/test_vault_persistence.py",
+     "sha3_256": "9360f37aa71062a942e9402638dad8a501dff8b9c66f7e3cadda3d777eca0a68",
+     "size": 3597
+    }
+   ],
    "stats": {
     "source_files": 9,
     "source_lines": 641,
@@ -1129,6 +1257,134 @@
     "tests/test_tally.py",
     "tests/test_vote.py"
    ],
+   "ref": "fe24164fb791d5f077b3f3096b05d563bfbc39b0",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "07f3ccf67657228ac8d3529fe60969987a42ff40d1dacfeefe4d8aea7f1020f9",
+     "size": 17727
+    },
+    {
+     "path": "examples/byzantine_detection.py",
+     "sha3_256": "e74db9a9264658dde8cbdcbf7484a608cfda2250385c1b949dbaa6f44c888826",
+     "size": 2943
+    },
+    {
+     "path": "examples/emergency_freeze.py",
+     "sha3_256": "a5c7304c241785af0fb95b850643b9c05403cd38d4295426a8c8b9609c60bed1",
+     "size": 2645
+    },
+    {
+     "path": "examples/model_authorization.py",
+     "sha3_256": "2afa5406c280c9d4a913550f46db00c53f115a2b7897fb314bf2991605959c46",
+     "size": 4370
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "2f7914792f3c5559fbaafdef9046533330b25f2f2eb69274f82fe9560deb6527",
+     "size": 1015
+    },
+    {
+     "path": "src/pqc_ai_governance/__init__.py",
+     "sha3_256": "b4d801234154520aa1bd8faecd194d024cdbdfc6369cce3d6a7dce84b5ca77e1",
+     "size": 1416
+    },
+    {
+     "path": "src/pqc_ai_governance/audit.py",
+     "sha3_256": "ddcb1b72dedf4e718f81665fc554c9e7fe0383e1952b40fa6f1d83f0467fbab6",
+     "size": 6414
+    },
+    {
+     "path": "src/pqc_ai_governance/authorization.py",
+     "sha3_256": "f68980b7ad292609026cb6813b5c11e0fbd05bb818e48e9ce1f360268eaabe39",
+     "size": 2225
+    },
+    {
+     "path": "src/pqc_ai_governance/errors.py",
+     "sha3_256": "91d948084bcb0c3ba071c04d7d1da9177f7449865444f3f48b87fe7107efbd13",
+     "size": 1113
+    },
+    {
+     "path": "src/pqc_ai_governance/node.py",
+     "sha3_256": "139948f7005464b4b47442a692e0c6a49e27978d5c13bf20ccd5ec9148ac98b7",
+     "size": 4244
+    },
+    {
+     "path": "src/pqc_ai_governance/proposal.py",
+     "sha3_256": "96d27f2c359c05558b77c06db554e69e82336da1f7662ba802c678f73bb7604d",
+     "size": 4565
+    },
+    {
+     "path": "src/pqc_ai_governance/round.py",
+     "sha3_256": "fa4a269cfc5372c6c3aed1d27d35e7b925e50e0fd4681b0abeb0e3ab4936a1d3",
+     "size": 5939
+    },
+    {
+     "path": "src/pqc_ai_governance/tally.py",
+     "sha3_256": "734351ff5e335865595c1bba4d8c34549f046c778db4cef830176f913f0bf23d",
+     "size": 3386
+    },
+    {
+     "path": "src/pqc_ai_governance/vote.py",
+     "sha3_256": "ffc07c0ec5760c891675d078e2ae0bc59fd72b58b0e7f317db9fc173734c0457",
+     "size": 2831
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "019aa8ad5bdaf05494d6fde55ade369613ab31ccce72e8e9cbab9fe2ae38acaa",
+     "size": 1807
+    },
+    {
+     "path": "tests/test_audit.py",
+     "sha3_256": "b4c510115b0854481227a87ac1298dbfd4bed9af34eb13803a553fb717062144",
+     "size": 2017
+    },
+    {
+     "path": "tests/test_authorization.py",
+     "sha3_256": "ac5b892df86f9c00de88d399c18c16ea990dbb3be6b7081160b1ee0d01feea4c",
+     "size": 2783
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "3deb277866503eaf07c21d9cf1a6c8274bec880abf2a84a9e874cbdadd3d1d4e",
+     "size": 2886
+    },
+    {
+     "path": "tests/test_node.py",
+     "sha3_256": "b8b9755004b691c96801a61fbeb0ecca149e1baaec14f563c40b268d5ec9b93b",
+     "size": 2731
+    },
+    {
+     "path": "tests/test_proposal.py",
+     "sha3_256": "3f57fa28347a643cf4424fff466dde97eb23475783a21b8ced34b308ec4be63e",
+     "size": 2548
+    },
+    {
+     "path": "tests/test_round.py",
+     "sha3_256": "6dfb68de6b6e09cfcd720e10a67bf2aa062e10ce68656da87e67c188ffa5cabb",
+     "size": 3492
+    },
+    {
+     "path": "tests/test_tally.py",
+     "sha3_256": "6ebad93a2cde909377a08c329bb3dbc5a87e5186fd4a1cbfb8deb7fab555a1f3",
+     "size": 3620
+    },
+    {
+     "path": "tests/test_vote.py",
+     "sha3_256": "1c5cb1d923134ebc6365d6f57a8a5c4adf4770c934d6a235042c8dc194481223",
+     "size": 1890
+    }
+   ],
    "stats": {
     "source_files": 9,
     "source_lines": 802,
@@ -1668,6 +1924,154 @@
     "tests/test_prover.py",
     "tests/test_reader.py",
     "tests/test_segment.py"
+   ],
+   "ref": "1e66465b5007ee86cc4e01cfda342a2fe66d2cd0",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "772f5433d011ea9c14e226a5ef4d8f66ddea1ae40b78f0b9c288a14f0b0d85ea",
+     "size": 12490
+    },
+    {
+     "path": "examples/basic_log.py",
+     "sha3_256": "56f26dfdadddb871ac01e0bf3bf041d97b366b171bfe6cb1b32d1864886659ea",
+     "size": 1841
+    },
+    {
+     "path": "examples/prove_inclusion.py",
+     "sha3_256": "9b0ffbddc478e6ad09905ef5ce1838ff21ee62df08f7c104062d88b7634741b0",
+     "size": 1718
+    },
+    {
+     "path": "examples/tamper_detection.py",
+     "sha3_256": "29edd95004a9738a7f254e84b43403df1cb48ba1366e296fd2973a3757645e90",
+     "size": 1882
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "296b60ea517eba22051de67a3ede8ac16f07391809e20e1c95468536af9ef20e",
+     "size": 1135
+    },
+    {
+     "path": "src/pqc_audit_log_fs/__init__.py",
+     "sha3_256": "5933997e86befd44edf2effa47486530cfaf7315cb4ef789b519a068533e4e90",
+     "size": 1333
+    },
+    {
+     "path": "src/pqc_audit_log_fs/anchor.py",
+     "sha3_256": "aa5b34a025d8837a37a799812697e6e815f77ef03fddcf2ad084fa1ed17d8f82",
+     "size": 1265
+    },
+    {
+     "path": "src/pqc_audit_log_fs/appender.py",
+     "sha3_256": "f6f8b876fb5d9ab29014cb025443ae86d6d77010843c8159690ace6666acfc9c",
+     "size": 7670
+    },
+    {
+     "path": "src/pqc_audit_log_fs/cli.py",
+     "sha3_256": "717a67c89b90116fc58cde6f62dfe66cc11ddf6cde558d7a0ca0a8461b96da2f",
+     "size": 2065
+    },
+    {
+     "path": "src/pqc_audit_log_fs/errors.py",
+     "sha3_256": "3315fd452db4351bebf2a3ff740fb9dc3f5c1d1def3d408fc78fc1f72ff7bd7b",
+     "size": 1024
+    },
+    {
+     "path": "src/pqc_audit_log_fs/event.py",
+     "sha3_256": "4f5c7c66ffc6eee1ec32a05f6faccd5f5f9ee444ad34f6ae79f37e2dc7393b50",
+     "size": 3535
+    },
+    {
+     "path": "src/pqc_audit_log_fs/guard.py",
+     "sha3_256": "648c1d6547b0de4ac59dd5e939a764182f5c41333d59b2be5470f0138aea2dd6",
+     "size": 2737
+    },
+    {
+     "path": "src/pqc_audit_log_fs/merkle.py",
+     "sha3_256": "11290840f856ddafcffa37a51fcfa54996133cb180e228ff38e02a000ff5e649",
+     "size": 4355
+    },
+    {
+     "path": "src/pqc_audit_log_fs/prover.py",
+     "sha3_256": "4c01d6bd6b46ce7a943880d172c8b3d3ab91b91a2eea211e3b30b7b2c49fdb98",
+     "size": 1351
+    },
+    {
+     "path": "src/pqc_audit_log_fs/reader.py",
+     "sha3_256": "6f7db5eb607483a0f64837989591cd97736aaabf3d5bdc46aaea9b0e46485cd0",
+     "size": 4922
+    },
+    {
+     "path": "src/pqc_audit_log_fs/segment.py",
+     "sha3_256": "ad75056241b98cc75f7e9f2ae440e8ed7a0dc1be4241cbc5c94443575de1effa",
+     "size": 2176
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "e750beb8b904b0b31957087c5bdfbeca044b1b5095172d16925f5e7cc05fbcc7",
+     "size": 1679
+    },
+    {
+     "path": "tests/test_anchor.py",
+     "sha3_256": "221b5a609c73a7ad346890bdbeaf2006fd4122551676ee75aa6bd26e461f884d",
+     "size": 678
+    },
+    {
+     "path": "tests/test_appender.py",
+     "sha3_256": "b228e562e0dd6e2a8f11565b931ba3c27278776c60d6eebfd6f88f8f9a7ea2a6",
+     "size": 4134
+    },
+    {
+     "path": "tests/test_cli.py",
+     "sha3_256": "01b92911b0d5b594f4a5502d02d22847468c52ab24996fa28476396c4bcce912",
+     "size": 2122
+    },
+    {
+     "path": "tests/test_event.py",
+     "sha3_256": "a4a6041c2abb03bd6fdc210326c7bb3ed9743da1560115f7ba369d6384a075cf",
+     "size": 2147
+    },
+    {
+     "path": "tests/test_guard.py",
+     "sha3_256": "5069ebbc3388f92d0eefba33d6260f7ab6ab54fb1b37b58f40cb8b50b0e42f10",
+     "size": 1164
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "4d03b8d5e3d4f61e7b8b94bb82ef8c9e4b033010910b3f5e3abfb8ac3f48aca9",
+     "size": 2377
+    },
+    {
+     "path": "tests/test_merkle.py",
+     "sha3_256": "4223b57caa1286fad23fbd4102247694dec429c2edafdce605c4df91ab90469c",
+     "size": 1926
+    },
+    {
+     "path": "tests/test_prover.py",
+     "sha3_256": "d44a73b4bab86daf9e15b1399bb0483a86bcad254529182feab8d81a37f8aa88",
+     "size": 2718
+    },
+    {
+     "path": "tests/test_reader.py",
+     "sha3_256": "f1b3941fe04692854ef06306c4b2572614fe7d4fcf8f02b2ad7f97cce289460a",
+     "size": 3786
+    },
+    {
+     "path": "tests/test_segment.py",
+     "sha3_256": "783f1bb766550067180e2625149f0402c77b43dbbda867700569033a350f950e",
+     "size": 2050
+    }
    ],
    "stats": {
     "source_files": 11,
@@ -2214,6 +2618,124 @@
     "tests/test_signer.py",
     "tests/test_update_chain.py"
    ],
+   "ref": "1e66465b5007ee86cc4e01cfda342a2fe66d2cd0",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "a8d48cdcb19304ead308f5d129c1f400664e6f42ad7170a4c2238a1d99081c46",
+     "size": 13795
+    },
+    {
+     "path": "examples/rogue_firmware_rejected.py",
+     "sha3_256": "bf0cf844940df900e85370b6b6d5b6850ea011209b39761420108d9a64dbfea5",
+     "size": 2307
+    },
+    {
+     "path": "examples/sign_and_boot.py",
+     "sha3_256": "0fbac5f041a3f8cb1b381a1b588cc3e062e95e881918ea0bbef07f8d1ddc2c8b",
+     "size": 3543
+    },
+    {
+     "path": "examples/update_rollback_blocked.py",
+     "sha3_256": "200462c3e5d30110d71c9b61d472c97267715973f9e013788dc187bfd4f578e1",
+     "size": 1971
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "d4b1a81041346070bfedde349bb0af93c81d6902e1440f3068a1a289d05c587f",
+     "size": 1022
+    },
+    {
+     "path": "src/pqc_bootloader/__init__.py",
+     "sha3_256": "310da1704bae9fba4354dd0dca5c5bc5c776b01db1ce1c03d516d896c02ebf59",
+     "size": 1306
+    },
+    {
+     "path": "src/pqc_bootloader/audit.py",
+     "sha3_256": "c5616303b776ab8f2c126513cb3f4c206ea7c728c141595ed74632b235088502",
+     "size": 2623
+    },
+    {
+     "path": "src/pqc_bootloader/errors.py",
+     "sha3_256": "641e1ed3b01f97a1b8a5b33ccdf9f5c9df4373d27ea4a0570e82a7d451597771",
+     "size": 863
+    },
+    {
+     "path": "src/pqc_bootloader/firmware.py",
+     "sha3_256": "9ce453cbac71ae881702cb0c2ea656b2e99cf0bb62e71724613badc0919971f8",
+     "size": 5085
+    },
+    {
+     "path": "src/pqc_bootloader/key_ring.py",
+     "sha3_256": "b654e0e2513bd032aaa5b2695c46b767a62980711cb0bc8a7268a6e6d7d3d4c4",
+     "size": 2351
+    },
+    {
+     "path": "src/pqc_bootloader/measured_boot.py",
+     "sha3_256": "bdf63ee3a0dbd8b0e0cfac14af3771ed04bcff778921b5cd3ddb292e3c799289",
+     "size": 1549
+    },
+    {
+     "path": "src/pqc_bootloader/signer.py",
+     "sha3_256": "36022ef8368e30d3dbfe26d700c07ee8a1edb7fd4d576115487f5834bcbbb94b",
+     "size": 7517
+    },
+    {
+     "path": "src/pqc_bootloader/update_chain.py",
+     "sha3_256": "0b1661d4e55b483862af42fc27b6f0fe98323c0f4731fe45fc289992d6c7d0f3",
+     "size": 2139
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "8ef389fbe33c853ed2048cbaadbffa9d7baaa962dcd3398eda33bc1041dad06b",
+     "size": 1820
+    },
+    {
+     "path": "tests/test_audit.py",
+     "sha3_256": "1d5518dbf9c58dfc896a64894e20e2237327e594523d2c1276a0369a184852cd",
+     "size": 1742
+    },
+    {
+     "path": "tests/test_firmware.py",
+     "sha3_256": "edd4e81e65a4838494bb91adefaa4a6cf20c4c987709653751d1e2fb4c3461be",
+     "size": 2667
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "2b50ff41683307fc57c1ce5d8164de231de4abf485a77eafc287a9c32dd46e25",
+     "size": 2840
+    },
+    {
+     "path": "tests/test_key_ring.py",
+     "sha3_256": "bcfc1f38c3aed5c6da35d77196c3a3a36da9b063e029173103c81ecaaa3777f1",
+     "size": 1587
+    },
+    {
+     "path": "tests/test_measured_boot.py",
+     "sha3_256": "8e1c232d365e7d9f78e9c347cee809a0adabfe10f8288fd3d1b362f73bad2641",
+     "size": 1563
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "4e894529117a9fc6185b4639edef41ebf625709e39bfb03c093935cebfb352b6",
+     "size": 2907
+    },
+    {
+     "path": "tests/test_update_chain.py",
+     "sha3_256": "f16e6cc871ac9dce821c6d8cb8aa1fc4331011c31a832d2110589067186353fc",
+     "size": 2465
+    }
+   ],
    "stats": {
     "source_files": 8,
     "source_lines": 611,
@@ -2696,6 +3218,134 @@
     "tests/test_manifest.py",
     "tests/test_signer.py"
    ],
+   "ref": "1f28c70b5443781ab9058fd233eaeca04d2a597c",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "1e7d1622927261c7549b2f36ec37bb174fea2d5ce61b70cd96ca32cae140fd9f",
+     "size": 12655
+    },
+    {
+     "path": "examples/detect_tampered_output.py",
+     "sha3_256": "9f2a1ab45e06fa523f27d6e2f25826b5a8355af9ede4364761e73134f7a9ee9c",
+     "size": 1505
+    },
+    {
+     "path": "examples/provenance_chain.py",
+     "sha3_256": "985964c444bdf5b17782e6b4dfeb8acc070a44a6e338415a77f54bde2103660b",
+     "size": 2693
+    },
+    {
+     "path": "examples/sign_llm_output.py",
+     "sha3_256": "f811b1ef91c888d356ae68a58256398e75da0f0a23bd6ccaff4f5c3e83938aff",
+     "size": 2440
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "96bfeb923dbeb59a0e100ad3a103598573583de6bcdb2a961ad54e6ee19d093b",
+     "size": 1122
+    },
+    {
+     "path": "src/pqc_content_provenance/__init__.py",
+     "sha3_256": "023e937a2fe24cef3433804b970ad8d293ebceb8fcad1188c59bddca796cd7bd",
+     "size": 1353
+    },
+    {
+     "path": "src/pqc_content_provenance/assertions/__init__.py",
+     "sha3_256": "5cab687f468163aa6a90fc88d7215a343ceab666432e35ebc12fd0a4b95301d3",
+     "size": 688
+    },
+    {
+     "path": "src/pqc_content_provenance/assertions/ai_generated.py",
+     "sha3_256": "72973595eabf9f05c79fad8646e405c4092485fd8b21055de488e03fed6fde57",
+     "size": 915
+    },
+    {
+     "path": "src/pqc_content_provenance/assertions/base.py",
+     "sha3_256": "e6bfc6cb903705803fef7dc1ffc0cd0c9eaedd05c2273ad48fbf158e95e990c2",
+     "size": 963
+    },
+    {
+     "path": "src/pqc_content_provenance/assertions/training.py",
+     "sha3_256": "d9ed9049f8412a02592eeb3cfe30732f47e0145a415c5c99fdbf40e47f3ee84c",
+     "size": 827
+    },
+    {
+     "path": "src/pqc_content_provenance/assertions/usage.py",
+     "sha3_256": "4ad67cd93ba83b432dacd66cc668f6495236923f8ee57fe13bf312f4802d4808",
+     "size": 748
+    },
+    {
+     "path": "src/pqc_content_provenance/chain.py",
+     "sha3_256": "3a93e16f02c2323c78cf54ae1e7f38bfa02502cdf9561812c173d64514313e9e",
+     "size": 2197
+    },
+    {
+     "path": "src/pqc_content_provenance/embed.py",
+     "sha3_256": "ee280bf82aa83a52dbed00681241f10556395a7d6016908423e382339f2a225f",
+     "size": 2959
+    },
+    {
+     "path": "src/pqc_content_provenance/errors.py",
+     "sha3_256": "f47b6c82b3194679b095a1046e0fe27d75b38749f92c33d9c1d1cc5654a9be35",
+     "size": 754
+    },
+    {
+     "path": "src/pqc_content_provenance/manifest.py",
+     "sha3_256": "aaeb8eeee4561c500876ef2201e52df2d6aec348855b09d6900314ee102df3c9",
+     "size": 6300
+    },
+    {
+     "path": "src/pqc_content_provenance/signer.py",
+     "sha3_256": "77346c9f7429c4a8ea786d9b4ad4b1de05377936d19312f4eeed6f95ca047e24",
+     "size": 4678
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "8a4f327c7fd0a7bfc85272f9968ec3b042a1a5944fc903969b963e6cd0411ee3",
+     "size": 1989
+    },
+    {
+     "path": "tests/test_assertions.py",
+     "sha3_256": "098490d897a674c1eba3d571ec6213861e273545b4179de481a2240898777df0",
+     "size": 2562
+    },
+    {
+     "path": "tests/test_chain.py",
+     "sha3_256": "3c2bb97c1a0ca0f02d7a289d4fc9033d32499b5797b0e646b990be11fcffab65",
+     "size": 4151
+    },
+    {
+     "path": "tests/test_embed.py",
+     "sha3_256": "98c32879dec545c6ae85d9e76782a50c9cc5bc7f42240ebd2cea84ba899631f8",
+     "size": 1826
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "49ad5620743f630ecdf371ee32b390cc755be9be2a8acc5cf5cdb9cfd7c15757",
+     "size": 4437
+    },
+    {
+     "path": "tests/test_manifest.py",
+     "sha3_256": "03697916d9463afa9e31c988372f7902e9158965b5580eca2f38cf4a4c1e5616",
+     "size": 5294
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "2b7a9563f85ce26f1159b6e3ad42637a450b58eb737ab4c300c43e646110f212",
+     "size": 3271
+    }
+   ],
    "stats": {
     "source_files": 11,
     "source_lines": 494,
@@ -3110,6 +3760,114 @@
     "tests/test_policy.py",
     "tests/test_program.py",
     "tests/test_signer.py"
+   ],
+   "ref": "3b6e4cfa693c7c3c0013222fbb779b7ce8bb528a",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "c79cd57fde0b9cdf47cf707381df1d989eb67b5b35e3728e3c653ecb55ea323a",
+     "size": 12044
+    },
+    {
+     "path": "examples/enforce_load_policy.py",
+     "sha3_256": "e9c9b5b73f54abd0fdcd1367180d21d2a61d59d4cc607fad7eb8caf140f46cc1",
+     "size": 2164
+    },
+    {
+     "path": "examples/sign_and_verify.py",
+     "sha3_256": "b68f7ebcc6a45fa160feef82ef5472524e15f4ffdc8850590039d3b10010aeae",
+     "size": 1791
+    },
+    {
+     "path": "examples/tampered_bytecode_rejected.py",
+     "sha3_256": "227f767be20cd3ef413e3290f4ff51beb88cd27f1b14b5571488babbfcf1c2b6",
+     "size": 1668
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "c23e562d33948f40636c26bc9f1f10a3f993c7745f74fa1e5469f5f012364817",
+     "size": 1235
+    },
+    {
+     "path": "src/pqc_ebpf_attestation/__init__.py",
+     "sha3_256": "ea1defda91fab82d43573226c883891528a8b8034a51a373d038df54457f6f84",
+     "size": 1153
+    },
+    {
+     "path": "src/pqc_ebpf_attestation/audit.py",
+     "sha3_256": "eb2145aa80cf37333577f72a45d8ad04c458b130ec76684bf39d69222b4e1fb9",
+     "size": 2183
+    },
+    {
+     "path": "src/pqc_ebpf_attestation/cli.py",
+     "sha3_256": "aa6d2c58a07e75be9fd0bfe096e49048b0abfcb6b12178246638c07b3e1c96b5",
+     "size": 3906
+    },
+    {
+     "path": "src/pqc_ebpf_attestation/errors.py",
+     "sha3_256": "cc7cfb6e3ab9ced95d6df14f50fc67ad1fa1ba592f399a6cd7e60813a681c8a2",
+     "size": 827
+    },
+    {
+     "path": "src/pqc_ebpf_attestation/policy.py",
+     "sha3_256": "fb8af84eca1d68ea302d90bc6eb76af48155e664aaa2c14b3943c369d5fafb95",
+     "size": 3109
+    },
+    {
+     "path": "src/pqc_ebpf_attestation/program.py",
+     "sha3_256": "7cd9728376f342987cb2313330df1de172f2a7dc93ba73ba5bc2ad64f6957e4c",
+     "size": 2895
+    },
+    {
+     "path": "src/pqc_ebpf_attestation/signer.py",
+     "sha3_256": "57f419b9d60c4edb733de76e9b25bd1b857356942c2870d23433d27e0b9597fd",
+     "size": 5650
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "51a0d7151fae8794c266aa293f613e76332c66a22c6f532ce8cf9f1b5b22e641",
+     "size": 2130
+    },
+    {
+     "path": "tests/test_audit.py",
+     "sha3_256": "32cb8de7f02eb309966f32dc789194e8be486c86f9c8545f5192c58620ce3a67",
+     "size": 2806
+    },
+    {
+     "path": "tests/test_cli.py",
+     "sha3_256": "ac5bb738de0ef660afb89ee928fbe3d6e71f2ff42dbc5942918196714dde4992",
+     "size": 2841
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "2e30b705fdb42185ee294240c065c2224b70685ccf02d35fd6b9fbc8009d12ea",
+     "size": 2582
+    },
+    {
+     "path": "tests/test_policy.py",
+     "sha3_256": "e852e914577349b2d4eb390bf437bcd462bb579de9e784ee8ead3f134aea4a8c",
+     "size": 4168
+    },
+    {
+     "path": "tests/test_program.py",
+     "sha3_256": "389bb9e565a08b26bd9a5f56ac833978157228222321e2837ab04e5047be5040",
+     "size": 2507
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "23adc9da98ceecd5126b981e2c3498917769b1a9fa258ec64f304c3c66a63179",
+     "size": 3458
+    }
    ],
    "stats": {
     "source_files": 7,
@@ -3831,6 +4589,149 @@
     "tests/test_policy.py",
     "tests/test_vault.py"
    ],
+   "ref": "fe24164fb791d5f077b3f3096b05d563bfbc39b0",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "9e83083012320005efd3faf258957dd6eefb7892ef61700f75babe33576f7f5f",
+     "size": 13289
+    },
+    {
+     "path": "examples/device_attestation.py",
+     "sha3_256": "88c5f4f509158b8d9376a4788507734debd34ba39b699c309b99c2f46dd85d32",
+     "size": 2096
+    },
+    {
+     "path": "examples/store_credentials.py",
+     "sha3_256": "b5dcb23a70a00f0054a4744ab0d1b06b9d68a65952fd3c9279df47e59135eede",
+     "size": 1349
+    },
+    {
+     "path": "examples/store_model_weights.py",
+     "sha3_256": "2109608683624e9cf1777fb0d2ff862f7bb00145f07188abe050709eb28ebf88",
+     "size": 2240
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "d868592d56e21df3996497c99fa8b21688e139ad05aede53356bc9ec481f9165",
+     "size": 1068
+    },
+    {
+     "path": "src/pqc_enclave_sdk/__init__.py",
+     "sha3_256": "9928bd848ddf45cf290182bd619fa76d1d1943147e088a701439b346d8017fcd",
+     "size": 1599
+    },
+    {
+     "path": "src/pqc_enclave_sdk/artifact.py",
+     "sha3_256": "9094440b1137af6bb87bc1ae4f4d1b542cce34ff82708627c4d51a3e630388cf",
+     "size": 2894
+    },
+    {
+     "path": "src/pqc_enclave_sdk/attestation.py",
+     "sha3_256": "570e58fc7935ac09f415ec0fde5fa86100d68b45aeb18eeef5008961c804559a",
+     "size": 3532
+    },
+    {
+     "path": "src/pqc_enclave_sdk/audit.py",
+     "sha3_256": "a132e4f8867aaa78454e6e26026022ae8437263fcbedbc1db6cbed2b4d993c2b",
+     "size": 5090
+    },
+    {
+     "path": "src/pqc_enclave_sdk/backends/__init__.py",
+     "sha3_256": "190e0b78bfa63d87efe4f05ea10f4db629da2eef5927ff770cc2b83c37e8b678",
+     "size": 487
+    },
+    {
+     "path": "src/pqc_enclave_sdk/backends/android.py",
+     "sha3_256": "fa0c8aec8056981ba0bc225e7ca440a7ac14a5d4a94a2ba976867cffa7a47546",
+     "size": 3639
+    },
+    {
+     "path": "src/pqc_enclave_sdk/backends/base.py",
+     "sha3_256": "463838582fea3892da5ff79ab6b3df8bca0f28aaff59ecf6c5c686b2e0140b37",
+     "size": 1366
+    },
+    {
+     "path": "src/pqc_enclave_sdk/backends/ios.py",
+     "sha3_256": "e36f7b7185e30f727b872095fb911c374b6351dd28f042d7455bca4c7ec1022e",
+     "size": 3704
+    },
+    {
+     "path": "src/pqc_enclave_sdk/backends/memory.py",
+     "sha3_256": "fdab799f023b54ec76489b7cab1dbb1d28c1ae79921140df0421907bed6efbcf",
+     "size": 1421
+    },
+    {
+     "path": "src/pqc_enclave_sdk/backends/qsee.py",
+     "sha3_256": "4b4498f0dde76c23f7cb158d5e132f64e542faff3a6bb94750de6f127ffa86a4",
+     "size": 3551
+    },
+    {
+     "path": "src/pqc_enclave_sdk/errors.py",
+     "sha3_256": "542667a0aa8bbb2488c4a514bfd959568faedc85190ae260afd97d267785698b",
+     "size": 895
+    },
+    {
+     "path": "src/pqc_enclave_sdk/policy.py",
+     "sha3_256": "191e7ad38fc239e5d6b678df131ca35b8285ba08d47e03178bfb15b3548a642c",
+     "size": 1236
+    },
+    {
+     "path": "src/pqc_enclave_sdk/vault.py",
+     "sha3_256": "954c4ba189e3434c76e477c098ba9441b69b31ce4e2198b681fe6842f3cb33a7",
+     "size": 8008
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "04929410e3562f6feee1900e47e2c48d80ef65874736c6720930bd2bc67db861",
+     "size": 822
+    },
+    {
+     "path": "tests/test_artifact.py",
+     "sha3_256": "7f6a1f161419a48c6d6b7fd656e1b4017adbd629bfda71a4e7892d550c864bab",
+     "size": 2172
+    },
+    {
+     "path": "tests/test_attestation.py",
+     "sha3_256": "cc74fc89b0a1756f54a24c31b09df4dc3799a17a308cd21f57d96310fd236e16",
+     "size": 2277
+    },
+    {
+     "path": "tests/test_audit.py",
+     "sha3_256": "a99fd5e874769c42bd90487514c98622730cc342366cfe9cbc30883366d85014",
+     "size": 1508
+    },
+    {
+     "path": "tests/test_backends.py",
+     "sha3_256": "22851090400200be77651536011abd5782e7389b8aad29055885fbdf2c3bebd1",
+     "size": 1219
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "ae042da46a3c4fe3422dcb7030a8b173f3ea6dbcb858943873e588cebb41e90e",
+     "size": 2909
+    },
+    {
+     "path": "tests/test_policy.py",
+     "sha3_256": "06122fa3efc03c282cbf86913bc036a4056dd612fdfcfa39d3fc33c08531cdec",
+     "size": 1663
+    },
+    {
+     "path": "tests/test_vault.py",
+     "sha3_256": "965285b5b7e9eac1d633a09799cbbb4a0b1a3c02b1029f808aeb94ea8a4b52a9",
+     "size": 4330
+    }
+   ],
    "stats": {
     "source_files": 13,
     "source_lines": 906,
@@ -4334,6 +5235,129 @@
     "tests/test_integration.py",
     "tests/test_signer.py",
     "tests/test_update.py"
+   ],
+   "ref": "3b6e4cfa693c7c3c0013222fbb779b7ce8bb528a",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "5b756f085e59f1a40a33cb9c4595731a3fa302d5cd75308d67f442f87cbfdff4",
+     "size": 11999
+    },
+    {
+     "path": "examples/byzantine_client_rejected.py",
+     "sha3_256": "14d5ba13a779f4d2f15e261863afb9f5a7347d6bcd13af1bcc7ddfe6b14780bb",
+     "size": 2567
+    },
+    {
+     "path": "examples/robust_median.py",
+     "sha3_256": "377cc732af4fd4b9102abba6c1fe6ff8ca878f02c900394e0f80801da1ae59c5",
+     "size": 2772
+    },
+    {
+     "path": "examples/simple_fedavg.py",
+     "sha3_256": "96e6c994eb7e0e65c7f6f72cc0641129ee0518f9bdbe428104c0b2d6b924642c",
+     "size": 3434
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "689c8ce1f96dbc95e42af0c706e3c09eb9acbc2f2197a88b0e18b71d5ccc8e8e",
+     "size": 989
+    },
+    {
+     "path": "src/pqc_federated_learning/__init__.py",
+     "sha3_256": "e6ecad407a4785ea853a1d97bef9090d7ebbb37ca5d520638f391b6f33594ee9",
+     "size": 1575
+    },
+    {
+     "path": "src/pqc_federated_learning/aggregator.py",
+     "sha3_256": "8babd2d945bf504d464a26f9fe022f1cde546edea19f226f9418992af652069f",
+     "size": 6815
+    },
+    {
+     "path": "src/pqc_federated_learning/aggregators/__init__.py",
+     "sha3_256": "8d9b37dde98ceaa71045832c80ad8b8ac7ccdc0a3288db54e46c35bc75bc28fa",
+     "size": 535
+    },
+    {
+     "path": "src/pqc_federated_learning/aggregators/base.py",
+     "sha3_256": "ad7931ad69787693dde8f02bc83accc10a26bdffd1dd6d25fb6e271e0e672ede",
+     "size": 538
+    },
+    {
+     "path": "src/pqc_federated_learning/aggregators/fedavg.py",
+     "sha3_256": "15b4f01afdc398220f1b61de6a3d7e0403500cf905e8e9d34ad6bb53c593ab5c",
+     "size": 1888
+    },
+    {
+     "path": "src/pqc_federated_learning/aggregators/fedmedian.py",
+     "sha3_256": "9a8081306de3daa7672b7355bcc34c6f2e1965be835d224ca36219de91b5046f",
+     "size": 1471
+    },
+    {
+     "path": "src/pqc_federated_learning/aggregators/fedsum.py",
+     "sha3_256": "47d71fbca6cb97ee4e191795f63861113a47ac2e6adb1ccea52cc118bd6ec752",
+     "size": 1568
+    },
+    {
+     "path": "src/pqc_federated_learning/aggregators/fedtrimmed.py",
+     "sha3_256": "1bf02bdf0e1873a8e170f31b7ba8acbfcdde7457fe9d7f3d48bc4b6c14384249",
+     "size": 1838
+    },
+    {
+     "path": "src/pqc_federated_learning/errors.py",
+     "sha3_256": "e2883c378f364ab962708c2b21ea35c52635ca0b0e1a9827fd8320f7e4aa7e20",
+     "size": 850
+    },
+    {
+     "path": "src/pqc_federated_learning/signer.py",
+     "sha3_256": "9a50b5430516b1fe4cbcd5be57a6d37a054b5e012a90b96fbd20737bcaee3d66",
+     "size": 3607
+    },
+    {
+     "path": "src/pqc_federated_learning/update.py",
+     "sha3_256": "858e3c5672f97b3c7bdb69b1cee887cb725c5595989fd4b3e27a9d4af325b60f",
+     "size": 4754
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "fd2b9660bc12441960a6e6c9030be7988455188327696dca2b7766a165f4f894",
+     "size": 2113
+    },
+    {
+     "path": "tests/test_aggregator.py",
+     "sha3_256": "16b9e9e6392f7dba7d3d33e3c970609db5d4a8539f4f7c7b9f0dced10dca676b",
+     "size": 5675
+    },
+    {
+     "path": "tests/test_aggregators.py",
+     "sha3_256": "200e0ed754a68150a684010f4a010eae172ed6af15b63c00b75b9fc1c9f3f6e6",
+     "size": 5855
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "5e06990cfedb4e6a53a8cf0bea0d94d159972cac75408dc544e4bc450cc959dc",
+     "size": 2958
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "f6470765d0899a1ea5f193c485debe8d62235d07727bad86bdf0a33450ab8f43",
+     "size": 2586
+    },
+    {
+     "path": "tests/test_update.py",
+     "sha3_256": "fd0dffd8a1696ceff8ce43463d31cceda8fb4f3798371de027c7210fec430210",
+     "size": 2923
+    }
    ],
    "stats": {
     "source_files": 11,
@@ -4886,6 +5910,124 @@
     "tests/test_integration.py",
     "tests/test_tensor.py"
    ],
+   "ref": "1e66465b5007ee86cc4e01cfda342a2fe66d2cd0",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "fef5ec20a63768d9c66f181d787290cd1acc6be2cb43b832d8620bfd73e8cd14",
+     "size": 15183
+    },
+    {
+     "path": "examples/basic_channel.py",
+     "sha3_256": "2cabf37186051a17e1b72b3b601446708cc3972e00fb8d47ae0bb74decc71643",
+     "size": 1616
+    },
+    {
+     "path": "examples/driver_attestation.py",
+     "sha3_256": "263fabd55da2e9e068d001864aa714eac97df8b7af039e4eb28e0d15450b0711",
+     "size": 2081
+    },
+    {
+     "path": "examples/tensor_tamper_detection.py",
+     "sha3_256": "6bdab3d8325d1e43e7cf9c75908d474c465736e04239b4db2654db83d6b3557d",
+     "size": 1408
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "4092984b4b1d4e96e9188dd42023aa4c845cc97d192ba19ff03bc84f6139367e",
+     "size": 1155
+    },
+    {
+     "path": "src/pqc_gpu_driver/__init__.py",
+     "sha3_256": "164bfabc3016c4173780e918b10293af19932ad9db9f98800612e137833819f6",
+     "size": 1270
+    },
+    {
+     "path": "src/pqc_gpu_driver/backends/__init__.py",
+     "sha3_256": "4d03a54b85a175459475dca6ae38a69c45bc5d8fab4447792be872b1bcb14eb5",
+     "size": 328
+    },
+    {
+     "path": "src/pqc_gpu_driver/backends/base.py",
+     "sha3_256": "930e7c90ca3734efe5a85f4bf9796c32927dd5bf29a0371d0dea48dd6ad16903",
+     "size": 1154
+    },
+    {
+     "path": "src/pqc_gpu_driver/backends/cuda.py",
+     "sha3_256": "c717c85caf048c04f1946546af54891adbe30d25f193ad6d195643c1d1c31cc0",
+     "size": 2767
+    },
+    {
+     "path": "src/pqc_gpu_driver/backends/memory.py",
+     "sha3_256": "7cb67588ddf4b732b9215cff5e12ca06e54dc521626a5b6bc7cec83d3bf8c801",
+     "size": 1755
+    },
+    {
+     "path": "src/pqc_gpu_driver/backends/rocm.py",
+     "sha3_256": "fd0abc3ca5513f93d8f7bea18db0d880544f159306360224e3c50b98cf1b19a8",
+     "size": 2603
+    },
+    {
+     "path": "src/pqc_gpu_driver/channel.py",
+     "sha3_256": "e629dbfd8ed615f7d4e11a7b06482090e56ef7570dd4a414a7ac5833b692a83c",
+     "size": 5242
+    },
+    {
+     "path": "src/pqc_gpu_driver/driver_attest.py",
+     "sha3_256": "83772e72542c31ef973d4fe03c69da5f07e73312109ce436b2ce6eb11e206955",
+     "size": 7786
+    },
+    {
+     "path": "src/pqc_gpu_driver/errors.py",
+     "sha3_256": "95ef513e366485c714d078fb5dd7233fbf64669c6f6789e1fbe9110eb56c020d",
+     "size": 966
+    },
+    {
+     "path": "src/pqc_gpu_driver/tensor.py",
+     "sha3_256": "f1d8e9347c31ead78f2deebde8cf3feefd7c668f966521bfe94008475a64025d",
+     "size": 2018
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "8c24cbda0d46cb4845d5f08df55df3541b14ab467dc20b0c32df5d734bb53aa3",
+     "size": 1595
+    },
+    {
+     "path": "tests/test_backends.py",
+     "sha3_256": "2a81c43b25974c6fbe8c237f94ba119e3d1eeeeb9ce968d15eb50d689208082b",
+     "size": 2279
+    },
+    {
+     "path": "tests/test_channel.py",
+     "sha3_256": "4f05f90686efbded059dbb56fce374f8927be14812620aedc56d89a715393040",
+     "size": 3874
+    },
+    {
+     "path": "tests/test_driver_attest.py",
+     "sha3_256": "e1fbfa28065e622d443de889056886dbb05aea236f5ed32fbc973498028d089d",
+     "size": 3386
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "072bbd8b9c9237a0b2e3c880b390f1163e516e3304a3d276617bad431aba415c",
+     "size": 2674
+    },
+    {
+     "path": "tests/test_tensor.py",
+     "sha3_256": "886949380a16f40f150f63a7cee3b3f50453e9e5bae81bba90f7afa035bee821",
+     "size": 1401
+    }
+   ],
    "stats": {
     "source_files": 10,
     "source_lines": 611,
@@ -5396,6 +6538,139 @@
     "tests/test_integration.py",
     "tests/test_region.py",
     "tests/test_signer.py"
+   ],
+   "ref": "3b6e4cfa693c7c3c0013222fbb779b7ce8bb528a",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "366b7fb3b41f749e0bad9f12234690914128ef58ecbe0e3fac42269a8b3c0096",
+     "size": 11471
+    },
+    {
+     "path": "examples/basic_attestation.py",
+     "sha3_256": "6bc7b65e250be490485b5a40a9d8b73cf3c41bd559a341f88ff09d4c53e54fa3",
+     "size": 2337
+    },
+    {
+     "path": "examples/continuous_loop_demo.py",
+     "sha3_256": "2b45051444907b2bdf0e9dc2bcb378740be13314ee6c4e88b5158d858f3e64de",
+     "size": 1677
+    },
+    {
+     "path": "examples/detect_memory_tampering.py",
+     "sha3_256": "188eeb077aa6cf48b3280678b7376523150cc7d203b1a31bb197d099e5caf9db",
+     "size": 1953
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "29c7a6e35edea74c00c671afb759708cf11d7be76b005c3ab8b2b0999dae64cb",
+     "size": 1127
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/__init__.py",
+     "sha3_256": "aa4d7302d6ebbe843aef2a953b8b30e26d9f2e24cb8479aa042d8c13f2d8e973",
+     "size": 1399
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/backends/__init__.py",
+     "sha3_256": "3556bf75e9c32d74b025089f6a4728fa716ba0da446d23c3c4a2d1ead4419dda",
+     "size": 460
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/backends/base.py",
+     "sha3_256": "d72da3d1c43f3d49abb0eb563919f2191806199809db4185a4404f3f50915614",
+     "size": 942
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/backends/memory.py",
+     "sha3_256": "964f808f8d965edf9fae636cfb727e0255b70277431bd6f84400ec7cbbb54b71",
+     "size": 2102
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/backends/sev_snp.py",
+     "sha3_256": "60a5612739bfc16df4c3d94997680e4ed9e974b739624d6a591d6c5e47bf56b4",
+     "size": 1871
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/backends/tdx.py",
+     "sha3_256": "470504be07f1926afab57305747b85403ecbf764c0fc987e8f740e36b37843a0",
+     "size": 1880
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/claim.py",
+     "sha3_256": "6d5dc20194557a7e0fe9410301180e13dbf8b64bd1513fe9d3297628d2ab38a1",
+     "size": 5262
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/continuous.py",
+     "sha3_256": "f0df3e0bf00c867a598c2dd3fb5a1c491ac2af6d27897cda2a6cd62fb6e6f3e4",
+     "size": 2655
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/errors.py",
+     "sha3_256": "19fceaab2ef8a8acf514a4cec2ef15913a77c777747007f9206fd85632bee11d",
+     "size": 854
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/region.py",
+     "sha3_256": "54b4c8dee2993a7952cf3e04ef0b5f238f1dd9533f53336704e4685be4b8e1d8",
+     "size": 1795
+    },
+    {
+     "path": "src/pqc_hypervisor_attestation/signer.py",
+     "sha3_256": "f3b106f046de56453ef52169c601ba5a5dc81b98d3458474a82d85426d9361b5",
+     "size": 3933
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "0f74297d7e642e521513de12e36e2f7aae4d1cc5c4928254c065cb3ec04fd3fd",
+     "size": 1086
+    },
+    {
+     "path": "tests/test_backends.py",
+     "sha3_256": "bc486f23df97a516e09d9ca47f4d7587d38d9146eb4ec4a4cea2e30c94e2be82",
+     "size": 1907
+    },
+    {
+     "path": "tests/test_claim.py",
+     "sha3_256": "40ccda2f5d3898d644fb959ad3aa9097fdf8b1dd76cf88452831523012602ca5",
+     "size": 2478
+    },
+    {
+     "path": "tests/test_continuous.py",
+     "sha3_256": "219b338865f4a79fb3cd66e0d29602d38789f1a674aa8e17324615ac83dc460e",
+     "size": 1753
+    },
+    {
+     "path": "tests/test_drift.py",
+     "sha3_256": "8ef61d3aa553a39ac859d3c6d480a1308c918c07b870fcb1d6f147bdd49d9008",
+     "size": 2049
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "31c9ba13bf7a3cfb82837d07599bcc7fa5bf083de5221b1152c4f8822826620f",
+     "size": 1782
+    },
+    {
+     "path": "tests/test_region.py",
+     "sha3_256": "1b853b579fc341f4274c361c3531d66c45341f7799bb9af2b36c6ad6a0409100",
+     "size": 910
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "e8a825a4132c7268c1d5dd1b1b60c5ca4ca066cea66ce6bbe1fa0a4584fbb495",
+     "size": 2972
+    }
    ],
    "stats": {
     "source_files": 11,
@@ -5909,6 +7184,124 @@
     "tests/test_rotation.py",
     "tests/test_session.py"
    ],
+   "ref": "1e66465b5007ee86cc4e01cfda342a2fe66d2cd0",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "ed742eee1723651fcf543676c697dcd52a99fdf28c1d3204df3a0aedb57ae80d",
+     "size": 13563
+    },
+    {
+     "path": "examples/basic_kv_encryption.py",
+     "sha3_256": "7a6d76e75828e722389f4305738c0c2494fd979348f0be447a07e3c40d297951",
+     "size": 2562
+    },
+    {
+     "path": "examples/key_rotation.py",
+     "sha3_256": "2d2838e9073a75964601fa477394d275906f6844fe73fd3baa71da69154c8d43",
+     "size": 2425
+    },
+    {
+     "path": "examples/multi_tenant_isolation.py",
+     "sha3_256": "65f815fc890c6940f08eea770bd30750fbdfcd82034769741315cb6f4881da7a",
+     "size": 2800
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "4043bdbd1ea91afbb896f3589ca6514d796355400ee8a489459225ed74658450",
+     "size": 1043
+    },
+    {
+     "path": "src/pqc_kv_cache/__init__.py",
+     "sha3_256": "84d18a7dc8ef0bfab22902b47c34c1bdae25e158293ab992ef5557deb77f4c1e",
+     "size": 1182
+    },
+    {
+     "path": "src/pqc_kv_cache/audit.py",
+     "sha3_256": "c16902f0a771465778bc01eff0ded9d23c6211ace067c8863b7b45a5ef1635ff",
+     "size": 3543
+    },
+    {
+     "path": "src/pqc_kv_cache/encryptor.py",
+     "sha3_256": "57e19402d2ba7ff1b7d9f9a9c95aafbc064dcaa9b7238751ffeede80a4c96512",
+     "size": 3437
+    },
+    {
+     "path": "src/pqc_kv_cache/entry.py",
+     "sha3_256": "5aa2bc2bddff33cb71e76514ab1daf7466b9b4378eaf1c543c0ab9798b837a02",
+     "size": 2300
+    },
+    {
+     "path": "src/pqc_kv_cache/errors.py",
+     "sha3_256": "b6c657f74403c11ed99f7ea247c44a0e51631b8da94f8b0672957930dbd9dfae",
+     "size": 1082
+    },
+    {
+     "path": "src/pqc_kv_cache/isolation.py",
+     "sha3_256": "dfcd354aa82ad3c7490a0fc9652f6c7128f958212d6b32d75122840697268285",
+     "size": 2026
+    },
+    {
+     "path": "src/pqc_kv_cache/rotation.py",
+     "sha3_256": "a67c272c3ab5ae4388b38f883580b154521ba3f079aaf7bf0719ab46b6ac31ab",
+     "size": 1347
+    },
+    {
+     "path": "src/pqc_kv_cache/session.py",
+     "sha3_256": "74afeece8699be0aefcc6bdcd67ad35d46917e39b570f47519cf16283d67fd78",
+     "size": 3268
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "2c351374bc98c87eb2e4f9e7afb41663bf7c5226e01ad047e2bc251101d56669",
+     "size": 1682
+    },
+    {
+     "path": "tests/test_audit.py",
+     "sha3_256": "2c404884485c50eff8a9b6cf29f0c842b60c17c08d35686cdfec4ffa11a71107",
+     "size": 1541
+    },
+    {
+     "path": "tests/test_encryptor.py",
+     "sha3_256": "4b5546e5994abd9edf2e1cda73bbfa4a52f18f0b0e0581cb8ce56bbef5b7fc6d",
+     "size": 4014
+    },
+    {
+     "path": "tests/test_entry.py",
+     "sha3_256": "6d23ab3caa3abc61b4f52a8a93c80aec86fd5cdba784a9db1d9a17e1c89883ea",
+     "size": 1668
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "9df5a70d15306724ce4b826fe3f3d3565f3f29efdbd8930347105f4e18aaed2a",
+     "size": 2635
+    },
+    {
+     "path": "tests/test_isolation.py",
+     "sha3_256": "2f0e0930c855bd6f07dd8d220be9fb9f0c998f1228eecd715628d5959c7c7dc3",
+     "size": 2145
+    },
+    {
+     "path": "tests/test_rotation.py",
+     "sha3_256": "f9e8ef0745db48016012d21a8a6218f98f9cd1c463c87e5be57ef9d5139225b9",
+     "size": 1831
+    },
+    {
+     "path": "tests/test_session.py",
+     "sha3_256": "1c2f2ec9d9f9fa3b1445cb7091007e01bb3a91db323ba44f76d4cb6b79d1aa85",
+     "size": 1904
+    }
+   ],
    "stats": {
     "source_files": 8,
     "source_lines": 459,
@@ -5965,7 +7358,7 @@
     }
    ],
    "module": "pqc_lint",
-   "readme_html": "<p><strong>Static analyzer for classical cryptography.</strong> <code>pqc-lint</code> scans your source code for quantum-vulnerable crypto primitives — RSA, ECDSA, Ed25519, DH, ECDH, DSA, MD5, SHA-1 — across <strong>six languages</strong> (Python, JavaScript/TypeScript, Go, Rust, Java/Kotlin, C/C++) and points each finding at the matching NIST PQC replacement (<strong>ML-DSA</strong>, <strong>ML-KEM</strong>, <strong>SLH-DSA</strong>). Ships as both a drop-in <strong>GitHub Action</strong> and a standalone <strong>CLI</strong>. Emits <strong>SARIF 2.1.0</strong> for GitHub code scanning and inline <strong>PR annotations</strong> via workflow commands.</p>\n<h2 id=\"the-problem\"><a href=\"#the-problem\" class=\"anchor\">#</a>The Problem</h2>\n<p>Every RSA keypair, every ECDSA signature, every ECDH handshake in your codebase is a time bomb. Once a cryptographically relevant quantum computer (CRQC) exists, Shor&#39;s algorithm breaks all of them. Data encrypted today under RSA-OAEP can be captured now and decrypted later (&quot;harvest-now-decrypt-later&quot;). Migration is not optional — it is a years-long engineering effort, and step one is knowing where the classical crypto actually lives.</p>\n<h2 id=\"the-solution\"><a href=\"#the-solution\" class=\"anchor\">#</a>The Solution</h2>\n<p><code>pqc-lint</code> gives you that inventory. Every PR gets scanned, every finding is mapped to a specific PQC replacement with rationale, and CI fails if critical quantum-vulnerable primitives land on <code>main</code>.</p>\n<h2 id=\"quick-start\"><a href=\"#quick-start\" class=\"anchor\">#</a>Quick Start</h2>\n<h3 id=\"as-a-github-action\"><a href=\"#as-a-github-action\" class=\"anchor\">#</a>As a GitHub Action</h3>\n<p>Add <code>.github/workflows/pqc-lint.yml</code>:</p>\n<div class=\"code-block\"><div class=\"code-head\"><span>yaml</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-yaml\">name: PQC Lint\n\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n  security-events: write\n  pull-requests: write\n\njobs:\n  pqc-lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: dyber-pqc/pqc-lint-action@v1\n        with:\n          path: '.'\n          fail-on: 'high'\n          upload-sarif: 'true'</code></pre></div>\n<p>Findings appear as:</p>\n<ul>\n<li>Inline PR annotations on the changed lines (via workflow commands)</li>\n<li>Entries in the GitHub Security tab (via SARIF upload)</li>\n<li>Failed check if any finding is at or above the <code>fail-on</code> threshold</li>\n</ul>\n<h3 id=\"as-a-cli\"><a href=\"#as-a-cli\" class=\"anchor\">#</a>As a CLI</h3>\n<div class=\"code-block\"><div class=\"code-head\"><span>bash</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-bash\">pip install pqc-lint\n\npqc-lint scan ./src\npqc-lint scan ./src --format sarif --output results.sarif\npqc-lint scan ./src --fail-on high\npqc-lint scan ./src --languages python,go\npqc-lint rules              # list all rules\npqc-lint --version</code></pre></div>\n<h2 id=\"architecture\"><a href=\"#architecture\" class=\"anchor\">#</a>Architecture</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>text</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-\">                                   +--------------------+\n                                   |  CLI (click)       |\n                                   |  action_runner     |\n                                   +---------+----------+\n                                             |\n                                             v\n            +----------+               +-----+------+              +------------+\n            |  file    |               |            |              |            |\n path -----&gt;|  walker  |--- file -----&gt;|  Scanner   |--- matcher -&gt;|  Patterns  |\n            +----------+               |            |              |  (per-lang)|\n               excludes                +-----+------+              +-----+------+\n               globs                         |                           |\n                                             | Finding                   | regex hits\n                                             v                           v\n                                        +----+-----+              +------+------+\n                                        | ScanReport|&lt;------------|   Rules     |\n                                        +----+-----+              +-------------+\n                                             |\n             +----------------+--------------+---------------+----------------+\n             |                |              |               |                |\n             v                v              v               v                v\n        +---------+    +----------+   +-----------+    +---------+      +-----------+\n        |  text   |    |  json    |   |  sarif    |    |  github |      | (other)   |\n        |(rich)   |    |          |   |  2.1.0    |    |  commds |      |           |\n        +---------+    +----------+   +-----------+    +---------+      +-----------+</code></pre></div>\n<h2 id=\"threat-model\"><a href=\"#threat-model\" class=\"anchor\">#</a>Threat Model</h2>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Adversary capability</th>\n<th>pqc-lint claim</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Future CRQC (Shor&#39;s algorithm)</td>\n<td>Flags <em>every</em> known classical public-key primitive in the repo.</td>\n</tr>\n<tr>\n<td>Insider commits RSA without review</td>\n<td>CI annotation + failed check at <code>fail-on: high</code>.</td>\n</tr>\n<tr>\n<td>Supply-chain slip (new dep uses ECDH)</td>\n<td>Regex patterns catch the import/call site on next PR.</td>\n</tr>\n<tr>\n<td>Obfuscated / dynamic crypto</td>\n<td><strong>Not in scope.</strong> Static regex matching; does not evaluate code.</td>\n</tr>\n<tr>\n<td>Binary-only / generated code</td>\n<td><strong>Not in scope.</strong> Source files only.</td>\n</tr>\n</tbody></table></div>\n<p><code>pqc-lint</code> is a <em>detector</em> — not a remediation tool and not a proof of absence. It catches the common call sites in six languages across the dominant libraries. It is designed to have a low false-negative rate on idiomatic usage and a tolerable false-positive rate. Review each finding.</p>\n<h2 id=\"rule-catalog\"><a href=\"#rule-catalog\" class=\"anchor\">#</a>Rule Catalog</h2>\n<h3 id=\"signatures-broken-by-shor39s\"><a href=\"#signatures-broken-by-shor39s\" class=\"anchor\">#</a>Signatures (broken by Shor&#39;s)</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC001</td>\n<td>CRITICAL</td>\n<td>RSA signing</td>\n<td>ML-DSA-65 (FIPS 204)</td>\n</tr>\n<tr>\n<td>PQC002</td>\n<td>CRITICAL</td>\n<td>ECDSA</td>\n<td>ML-DSA-65 (FIPS 204)</td>\n</tr>\n<tr>\n<td>PQC003</td>\n<td>HIGH</td>\n<td>Ed25519</td>\n<td>ML-DSA-44 / SLH-DSA</td>\n</tr>\n<tr>\n<td>PQC004</td>\n<td>HIGH</td>\n<td>DSA</td>\n<td>ML-DSA-44 / SLH-DSA</td>\n</tr>\n</tbody></table></div>\n<h3 id=\"key-exchange-broken-by-shor39s\"><a href=\"#key-exchange-broken-by-shor39s\" class=\"anchor\">#</a>Key exchange (broken by Shor&#39;s)</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC101</td>\n<td>CRITICAL</td>\n<td>ECDH</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n<tr>\n<td>PQC102</td>\n<td>CRITICAL</td>\n<td>DH</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n<tr>\n<td>PQC103</td>\n<td>HIGH</td>\n<td>X25519</td>\n<td>ML-KEM-512 (FIPS 203)</td>\n</tr>\n</tbody></table></div>\n<h3 id=\"encryption-broken-by-shor39s\"><a href=\"#encryption-broken-by-shor39s\" class=\"anchor\">#</a>Encryption (broken by Shor&#39;s)</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC201</td>\n<td>CRITICAL</td>\n<td>RSA-OAEP</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n<tr>\n<td>PQC202</td>\n<td>CRITICAL</td>\n<td>RSA PKCS#1 v1.5</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n</tbody></table></div>\n<h3 id=\"weak-hashes\"><a href=\"#weak-hashes\" class=\"anchor\">#</a>Weak hashes</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC301</td>\n<td>MEDIUM</td>\n<td>MD5</td>\n<td>SHA3-256 / SHAKE-256</td>\n</tr>\n<tr>\n<td>PQC302</td>\n<td>MEDIUM</td>\n<td>SHA-1</td>\n<td>SHA3-256 / SHAKE-256</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"supported-languages-and-libraries\"><a href=\"#supported-languages-and-libraries\" class=\"anchor\">#</a>Supported Languages and Libraries</h2>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Language</th>\n<th>Extensions</th>\n<th>Libraries detected</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Python</td>\n<td><code>.py</code></td>\n<td><code>cryptography</code>, <code>pycryptodome</code>, <code>ecdsa</code>, <code>hashlib</code></td>\n</tr>\n<tr>\n<td>JavaScript/TypeScript</td>\n<td><code>.js</code>, <code>.jsx</code>, <code>.mjs</code>, <code>.cjs</code>, <code>.ts</code>, <code>.tsx</code></td>\n<td>Node <code>crypto</code>, Web Crypto API, <code>node-forge</code>, <code>tweetnacl</code></td>\n</tr>\n<tr>\n<td>Go</td>\n<td><code>.go</code></td>\n<td><code>crypto/rsa</code>, <code>crypto/ecdsa</code>, <code>crypto/ed25519</code>, <code>crypto/md5</code>, etc.</td>\n</tr>\n<tr>\n<td>Rust</td>\n<td><code>.rs</code></td>\n<td><code>rsa</code>, <code>ecdsa</code>, <code>ed25519-dalek</code>, <code>x25519-dalek</code>, <code>ring</code></td>\n</tr>\n<tr>\n<td>Java / Kotlin</td>\n<td><code>.java</code>, <code>.kt</code></td>\n<td><code>java.security</code>, <code>javax.crypto</code>, BouncyCastle</td>\n</tr>\n<tr>\n<td>C / C++</td>\n<td><code>.c</code>, <code>.cc</code>, <code>.cpp</code>, <code>.cxx</code>, <code>.h</code>, <code>.hpp</code></td>\n<td>OpenSSL legacy API + EVP API</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"output-formats\"><a href=\"#output-formats\" class=\"anchor\">#</a>Output Formats</h2>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Format</th>\n<th>Best for</th>\n<th>Contents</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>text</code></td>\n<td>local terminal</td>\n<td>Rich-formatted table, grouped by file, with snippets and fixes.</td>\n</tr>\n<tr>\n<td><code>json</code></td>\n<td>custom tooling / piping</td>\n<td>Schema-v1.0 JSON: scan metadata + <code>findings[]</code> with full fields.</td>\n</tr>\n<tr>\n<td><code>sarif</code></td>\n<td>GitHub code scanning</td>\n<td>SARIF 2.1.0: rules catalog + results. Upload via <code>upload-sarif</code>.</td>\n</tr>\n<tr>\n<td><code>github</code></td>\n<td>inside GitHub Actions</td>\n<td><code>::error</code>, <code>::warning</code>, <code>::notice</code> workflow commands — PR inline.</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"fail-on-severity-semantics\"><a href=\"#fail-on-severity-semantics\" class=\"anchor\">#</a><code>fail-on</code> severity semantics</h2>\n<p>The action (or CLI) exits non-zero if <strong>any</strong> finding has severity <strong>&gt;=</strong> the <code>fail-on</code> threshold.</p>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th><code>fail-on</code></th>\n<th>Fails CI when</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>critical</code></td>\n<td>A CRITICAL finding exists (RSA/ECDSA signing, ECDH, DH, RSA-OAEP).</td>\n</tr>\n<tr>\n<td><code>high</code></td>\n<td><em>(default)</em> A CRITICAL or HIGH finding exists (adds Ed25519, DSA, X25519).</td>\n</tr>\n<tr>\n<td><code>medium</code></td>\n<td>Adds MD5 / SHA-1.</td>\n</tr>\n<tr>\n<td><code>low</code></td>\n<td>Any finding at all.</td>\n</tr>\n<tr>\n<td><code>info</code></td>\n<td>Any finding at all, including info-level annotations.</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"excluded-by-default\"><a href=\"#excluded-by-default\" class=\"anchor\">#</a>Excluded by default</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>text</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-\">**/.git/**\n**/node_modules/**\n**/__pycache__/**\n**/.venv/**\n**/venv/**\n**/dist/**\n**/build/**\n**/.pytest_cache/**\n**/.ruff_cache/**\n**/*.min.js</code></pre></div>\n<p>Pass more globs via <code>exclude:</code> on the action or <code>--exclude</code> on the CLI.</p>\n<h2 id=\"api-reference\"><a href=\"#api-reference\" class=\"anchor\">#</a>API Reference</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>python</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-python\">from pqc_lint import Scanner, Severity\n\nscanner = Scanner(languages=(\"python\", \"go\"))\nreport = scanner.scan_path(\"./src\")\n\nprint(report.counts_by_severity())\n# {'critical': 3, 'high': 1, 'medium': 2, 'low': 0, 'info': 0}\n\nif report.has_failing(Severity.HIGH):\n    raise SystemExit(1)\n\nfor f in report.findings:\n    print(f.rule_id, f.file, f.line, f.suggestion)</code></pre></div>\n<p>Reporters:</p>\n<div class=\"code-block\"><div class=\"code-head\"><span>python</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-python\">from pqc_lint.reporters import SarifReporter, JsonReporter, TextReporter\n\nsarif_text = SarifReporter().render(report)\njson_text  = JsonReporter().render(report)\ntext_out   = TextReporter().render(report)</code></pre></div>\n<h2 id=\"development\"><a href=\"#development\" class=\"anchor\">#</a>Development</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>bash</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-bash\">cd tools/pqc-lint-action\npip install -e \".[dev]\"\npytest -v\nruff check src/ tests/</code></pre></div>\n<h2 id=\"contributing\"><a href=\"#contributing\" class=\"anchor\">#</a>Contributing</h2>\n<p>Issues and PRs welcome. When adding a new rule or pattern:</p>\n<ol>\n<li>Add the <code>Rule</code> entry in <code>src/pqc_lint/rules.py</code> with an appropriate ID range.</li>\n<li>Add the regex pattern(s) to the per-language matcher(s) in <code>src/pqc_lint/patterns/</code>.</li>\n<li>Add a test in <code>tests/test_scanner_&lt;language&gt;.py</code> that writes a minimal vulnerable file and asserts the rule fires.</li>\n</ol>\n<h2 id=\"license\"><a href=\"#license\" class=\"anchor\">#</a>License</h2>\n<p>Apache 2.0. See <code>LICENSE</code>.</p>\n<h2 id=\"related\"><a href=\"#related\" class=\"anchor\">#</a>Related</h2>\n<p>Part of the <a href=\"https://quantamrkt.com\" target=\"_blank\" rel=\"noopener\">QuantaMrkt</a> open-source tools registry — a catalog of post-quantum security tooling.</p>\n",
+   "readme_html": "<p><strong>Static analyzer for classical cryptography.</strong> <code>pqc-lint</code> scans your source code for quantum-vulnerable crypto primitives — RSA, ECDSA, Ed25519, DH, ECDH, DSA, MD5, SHA-1 — across <strong>six languages</strong> (Python, JavaScript/TypeScript, Go, Rust, Java/Kotlin, C/C++) and points each finding at the matching NIST PQC replacement (<strong>ML-DSA</strong>, <strong>ML-KEM</strong>, <strong>SLH-DSA</strong>). Ships as both a drop-in <strong>GitHub Action</strong> and a standalone <strong>CLI</strong>. Emits <strong>SARIF 2.1.0</strong> for GitHub code scanning and inline <strong>PR annotations</strong> via workflow commands.</p>\n<h2 id=\"the-problem\"><a href=\"#the-problem\" class=\"anchor\">#</a>The Problem</h2>\n<p>Every RSA keypair, every ECDSA signature, every ECDH handshake in your codebase is a time bomb. Once a cryptographically relevant quantum computer (CRQC) exists, Shor&#39;s algorithm breaks all of them. Data encrypted today under RSA-OAEP can be captured now and decrypted later (&quot;harvest-now-decrypt-later&quot;). Migration is not optional — it is a years-long engineering effort, and step one is knowing where the classical crypto actually lives.</p>\n<h2 id=\"the-solution\"><a href=\"#the-solution\" class=\"anchor\">#</a>The Solution</h2>\n<p><code>pqc-lint</code> gives you that inventory. Every PR gets scanned, every finding is mapped to a specific PQC replacement with rationale, and CI fails if critical quantum-vulnerable primitives land on <code>main</code>.</p>\n<h2 id=\"quick-start\"><a href=\"#quick-start\" class=\"anchor\">#</a>Quick Start</h2>\n<h3 id=\"as-a-github-action\"><a href=\"#as-a-github-action\" class=\"anchor\">#</a>As a GitHub Action</h3>\n<p>Add <code>.github/workflows/pqc-lint.yml</code>:</p>\n<div class=\"code-block\"><div class=\"code-head\"><span>yaml</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-yaml\">name: PQC Lint\n\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n  security-events: write\n  pull-requests: write\n\njobs:\n  pqc-lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: dyber-pqc/QuantaMrkt/tools/pqc-lint-action@main\n        with:\n          path: '.'\n          fail-on: 'high'\n          upload-sarif: 'true'</code></pre></div>\n<p>Findings appear as:</p>\n<ul>\n<li>Inline PR annotations on the changed lines (via workflow commands)</li>\n<li>Entries in the GitHub Security tab (via SARIF upload)</li>\n<li>Failed check if any finding is at or above the <code>fail-on</code> threshold</li>\n</ul>\n<h3 id=\"as-a-cli\"><a href=\"#as-a-cli\" class=\"anchor\">#</a>As a CLI</h3>\n<div class=\"code-block\"><div class=\"code-head\"><span>bash</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-bash\">pip install pqc-lint\n\npqc-lint scan ./src\npqc-lint scan ./src --format sarif --output results.sarif\npqc-lint scan ./src --fail-on high\npqc-lint scan ./src --languages python,go\npqc-lint rules              # list all rules\npqc-lint --version</code></pre></div>\n<h2 id=\"architecture\"><a href=\"#architecture\" class=\"anchor\">#</a>Architecture</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>text</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-\">                                   +--------------------+\n                                   |  CLI (click)       |\n                                   |  action_runner     |\n                                   +---------+----------+\n                                             |\n                                             v\n            +----------+               +-----+------+              +------------+\n            |  file    |               |            |              |            |\n path -----&gt;|  walker  |--- file -----&gt;|  Scanner   |--- matcher -&gt;|  Patterns  |\n            +----------+               |            |              |  (per-lang)|\n               excludes                +-----+------+              +-----+------+\n               globs                         |                           |\n                                             | Finding                   | regex hits\n                                             v                           v\n                                        +----+-----+              +------+------+\n                                        | ScanReport|&lt;------------|   Rules     |\n                                        +----+-----+              +-------------+\n                                             |\n             +----------------+--------------+---------------+----------------+\n             |                |              |               |                |\n             v                v              v               v                v\n        +---------+    +----------+   +-----------+    +---------+      +-----------+\n        |  text   |    |  json    |   |  sarif    |    |  github |      | (other)   |\n        |(rich)   |    |          |   |  2.1.0    |    |  commds |      |           |\n        +---------+    +----------+   +-----------+    +---------+      +-----------+</code></pre></div>\n<h2 id=\"threat-model\"><a href=\"#threat-model\" class=\"anchor\">#</a>Threat Model</h2>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Adversary capability</th>\n<th>pqc-lint claim</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Future CRQC (Shor&#39;s algorithm)</td>\n<td>Flags <em>every</em> known classical public-key primitive in the repo.</td>\n</tr>\n<tr>\n<td>Insider commits RSA without review</td>\n<td>CI annotation + failed check at <code>fail-on: high</code>.</td>\n</tr>\n<tr>\n<td>Supply-chain slip (new dep uses ECDH)</td>\n<td>Regex patterns catch the import/call site on next PR.</td>\n</tr>\n<tr>\n<td>Obfuscated / dynamic crypto</td>\n<td><strong>Not in scope.</strong> Static regex matching; does not evaluate code.</td>\n</tr>\n<tr>\n<td>Binary-only / generated code</td>\n<td><strong>Not in scope.</strong> Source files only.</td>\n</tr>\n</tbody></table></div>\n<p><code>pqc-lint</code> is a <em>detector</em> — not a remediation tool and not a proof of absence. It catches the common call sites in six languages across the dominant libraries. It is designed to have a low false-negative rate on idiomatic usage and a tolerable false-positive rate. Review each finding.</p>\n<h2 id=\"rule-catalog\"><a href=\"#rule-catalog\" class=\"anchor\">#</a>Rule Catalog</h2>\n<h3 id=\"signatures-broken-by-shor39s\"><a href=\"#signatures-broken-by-shor39s\" class=\"anchor\">#</a>Signatures (broken by Shor&#39;s)</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC001</td>\n<td>CRITICAL</td>\n<td>RSA signing</td>\n<td>ML-DSA-65 (FIPS 204)</td>\n</tr>\n<tr>\n<td>PQC002</td>\n<td>CRITICAL</td>\n<td>ECDSA</td>\n<td>ML-DSA-65 (FIPS 204)</td>\n</tr>\n<tr>\n<td>PQC003</td>\n<td>HIGH</td>\n<td>Ed25519</td>\n<td>ML-DSA-44 / SLH-DSA</td>\n</tr>\n<tr>\n<td>PQC004</td>\n<td>HIGH</td>\n<td>DSA</td>\n<td>ML-DSA-44 / SLH-DSA</td>\n</tr>\n</tbody></table></div>\n<h3 id=\"key-exchange-broken-by-shor39s\"><a href=\"#key-exchange-broken-by-shor39s\" class=\"anchor\">#</a>Key exchange (broken by Shor&#39;s)</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC101</td>\n<td>CRITICAL</td>\n<td>ECDH</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n<tr>\n<td>PQC102</td>\n<td>CRITICAL</td>\n<td>DH</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n<tr>\n<td>PQC103</td>\n<td>HIGH</td>\n<td>X25519</td>\n<td>ML-KEM-512 (FIPS 203)</td>\n</tr>\n</tbody></table></div>\n<h3 id=\"encryption-broken-by-shor39s\"><a href=\"#encryption-broken-by-shor39s\" class=\"anchor\">#</a>Encryption (broken by Shor&#39;s)</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC201</td>\n<td>CRITICAL</td>\n<td>RSA-OAEP</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n<tr>\n<td>PQC202</td>\n<td>CRITICAL</td>\n<td>RSA PKCS#1 v1.5</td>\n<td>ML-KEM-768 (FIPS 203)</td>\n</tr>\n</tbody></table></div>\n<h3 id=\"weak-hashes\"><a href=\"#weak-hashes\" class=\"anchor\">#</a>Weak hashes</h3>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Rule</th>\n<th>Severity</th>\n<th>Primitive</th>\n<th>Replacement</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>PQC301</td>\n<td>MEDIUM</td>\n<td>MD5</td>\n<td>SHA3-256 / SHAKE-256</td>\n</tr>\n<tr>\n<td>PQC302</td>\n<td>MEDIUM</td>\n<td>SHA-1</td>\n<td>SHA3-256 / SHAKE-256</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"supported-languages-and-libraries\"><a href=\"#supported-languages-and-libraries\" class=\"anchor\">#</a>Supported Languages and Libraries</h2>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Language</th>\n<th>Extensions</th>\n<th>Libraries detected</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>Python</td>\n<td><code>.py</code></td>\n<td><code>cryptography</code>, <code>pycryptodome</code>, <code>ecdsa</code>, <code>hashlib</code></td>\n</tr>\n<tr>\n<td>JavaScript/TypeScript</td>\n<td><code>.js</code>, <code>.jsx</code>, <code>.mjs</code>, <code>.cjs</code>, <code>.ts</code>, <code>.tsx</code></td>\n<td>Node <code>crypto</code>, Web Crypto API, <code>node-forge</code>, <code>tweetnacl</code></td>\n</tr>\n<tr>\n<td>Go</td>\n<td><code>.go</code></td>\n<td><code>crypto/rsa</code>, <code>crypto/ecdsa</code>, <code>crypto/ed25519</code>, <code>crypto/md5</code>, etc.</td>\n</tr>\n<tr>\n<td>Rust</td>\n<td><code>.rs</code></td>\n<td><code>rsa</code>, <code>ecdsa</code>, <code>ed25519-dalek</code>, <code>x25519-dalek</code>, <code>ring</code></td>\n</tr>\n<tr>\n<td>Java / Kotlin</td>\n<td><code>.java</code>, <code>.kt</code></td>\n<td><code>java.security</code>, <code>javax.crypto</code>, BouncyCastle</td>\n</tr>\n<tr>\n<td>C / C++</td>\n<td><code>.c</code>, <code>.cc</code>, <code>.cpp</code>, <code>.cxx</code>, <code>.h</code>, <code>.hpp</code></td>\n<td>OpenSSL legacy API + EVP API</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"output-formats\"><a href=\"#output-formats\" class=\"anchor\">#</a>Output Formats</h2>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th>Format</th>\n<th>Best for</th>\n<th>Contents</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>text</code></td>\n<td>local terminal</td>\n<td>Rich-formatted table, grouped by file, with snippets and fixes.</td>\n</tr>\n<tr>\n<td><code>json</code></td>\n<td>custom tooling / piping</td>\n<td>Schema-v1.0 JSON: scan metadata + <code>findings[]</code> with full fields.</td>\n</tr>\n<tr>\n<td><code>sarif</code></td>\n<td>GitHub code scanning</td>\n<td>SARIF 2.1.0: rules catalog + results. Upload via <code>upload-sarif</code>.</td>\n</tr>\n<tr>\n<td><code>github</code></td>\n<td>inside GitHub Actions</td>\n<td><code>::error</code>, <code>::warning</code>, <code>::notice</code> workflow commands — PR inline.</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"fail-on-severity-semantics\"><a href=\"#fail-on-severity-semantics\" class=\"anchor\">#</a><code>fail-on</code> severity semantics</h2>\n<p>The action (or CLI) exits non-zero if <strong>any</strong> finding has severity <strong>&gt;=</strong> the <code>fail-on</code> threshold.</p>\n<div class=\"table-wrap\"><table>\n<thead>\n<tr>\n<th><code>fail-on</code></th>\n<th>Fails CI when</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>critical</code></td>\n<td>A CRITICAL finding exists (RSA/ECDSA signing, ECDH, DH, RSA-OAEP).</td>\n</tr>\n<tr>\n<td><code>high</code></td>\n<td><em>(default)</em> A CRITICAL or HIGH finding exists (adds Ed25519, DSA, X25519).</td>\n</tr>\n<tr>\n<td><code>medium</code></td>\n<td>Adds MD5 / SHA-1.</td>\n</tr>\n<tr>\n<td><code>low</code></td>\n<td>Any finding at all.</td>\n</tr>\n<tr>\n<td><code>info</code></td>\n<td>Any finding at all, including info-level annotations.</td>\n</tr>\n</tbody></table></div>\n<h2 id=\"excluded-by-default\"><a href=\"#excluded-by-default\" class=\"anchor\">#</a>Excluded by default</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>text</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-\">**/.git/**\n**/node_modules/**\n**/__pycache__/**\n**/.venv/**\n**/venv/**\n**/dist/**\n**/build/**\n**/.pytest_cache/**\n**/.ruff_cache/**\n**/*.min.js</code></pre></div>\n<p>Pass more globs via <code>exclude:</code> on the action or <code>--exclude</code> on the CLI.</p>\n<h2 id=\"api-reference\"><a href=\"#api-reference\" class=\"anchor\">#</a>API Reference</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>python</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-python\">from pqc_lint import Scanner, Severity\n\nscanner = Scanner(languages=(\"python\", \"go\"))\nreport = scanner.scan_path(\"./src\")\n\nprint(report.counts_by_severity())\n# {'critical': 3, 'high': 1, 'medium': 2, 'low': 0, 'info': 0}\n\nif report.has_failing(Severity.HIGH):\n    raise SystemExit(1)\n\nfor f in report.findings:\n    print(f.rule_id, f.file, f.line, f.suggestion)</code></pre></div>\n<p>Reporters:</p>\n<div class=\"code-block\"><div class=\"code-head\"><span>python</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-python\">from pqc_lint.reporters import SarifReporter, JsonReporter, TextReporter\n\nsarif_text = SarifReporter().render(report)\njson_text  = JsonReporter().render(report)\ntext_out   = TextReporter().render(report)</code></pre></div>\n<h2 id=\"development\"><a href=\"#development\" class=\"anchor\">#</a>Development</h2>\n<div class=\"code-block\"><div class=\"code-head\"><span>bash</span><button type=\"button\" class=\"copy-code\">Copy</button></div><pre><code class=\"language-bash\">cd tools/pqc-lint-action\npip install -e \".[dev]\"\npytest -v\nruff check src/ tests/</code></pre></div>\n<h2 id=\"contributing\"><a href=\"#contributing\" class=\"anchor\">#</a>Contributing</h2>\n<p>Issues and PRs welcome. When adding a new rule or pattern:</p>\n<ol>\n<li>Add the <code>Rule</code> entry in <code>src/pqc_lint/rules.py</code> with an appropriate ID range.</li>\n<li>Add the regex pattern(s) to the per-language matcher(s) in <code>src/pqc_lint/patterns/</code>.</li>\n<li>Add a test in <code>tests/test_scanner_&lt;language&gt;.py</code> that writes a minimal vulnerable file and asserts the rule fires.</li>\n</ol>\n<h2 id=\"license\"><a href=\"#license\" class=\"anchor\">#</a>License</h2>\n<p>Apache 2.0. See <code>LICENSE</code>.</p>\n<h2 id=\"related\"><a href=\"#related\" class=\"anchor\">#</a>Related</h2>\n<p>Part of the <a href=\"https://quantamrkt.com\" target=\"_blank\" rel=\"noopener\">QuantaMrkt</a> open-source tools registry — a catalog of post-quantum security tooling.</p>\n",
    "readme_toc": [
     {
      "depth": 2,
@@ -6078,7 +7471,7 @@
      "path": "examples/.github/workflows/pqc-lint.yml",
      "title": "pqc-lint.yml",
      "description": "",
-     "code": "name: PQC Lint\n\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n  security-events: write   # needed for SARIF upload\n  pull-requests: write     # needed for PR annotations\n\njobs:\n  pqc-lint:\n    name: Scan for classical cryptography\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: dyber-pqc/pqc-lint-action@v1\n        with:\n          path: '.'\n          fail-on: 'high'\n          upload-sarif: 'true'\n          exclude: '**/vendor/**,**/third_party/**'\n"
+     "code": "name: PQC Lint\n\non:\n  pull_request:\n    branches: [main]\n  push:\n    branches: [main]\n\npermissions:\n  contents: read\n  security-events: write   # needed for SARIF upload\n  pull-requests: write     # needed for PR annotations\n\njobs:\n  pqc-lint:\n    name: Scan for classical cryptography\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n\n      - uses: dyber-pqc/QuantaMrkt/tools/pqc-lint-action@main\n        with:\n          path: '.'\n          fail-on: 'high'\n          upload-sarif: 'true'\n          exclude: '**/vendor/**,**/third_party/**'\n"
     },
     {
      "path": "examples/vulnerable_sample.py",
@@ -6324,6 +7717,209 @@
     "tests/test_scanner_javascript.py",
     "tests/test_scanner_python.py",
     "tests/test_suggestions.py"
+   ],
+   "ref": "4b4699e0b8728d7f25241a0a0b69f97a7d090066",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "f7b9768eb9aca1e2882c8db460320ad27a842a7cfa4610c899360ee73613c907",
+     "size": 11056
+    },
+    {
+     "path": "action.yml",
+     "sha3_256": "78d22c30984135a079dfd1059859174a66484d575c956be8f4b19d43936912c6",
+     "size": 2959
+    },
+    {
+     "path": "examples/.github/workflows/pqc-lint.yml",
+     "sha3_256": "153d69333be01a101fa7d68c25da1ba058dbf2272dbf2bf6bd44d6c9e2a720f1",
+     "size": 564
+    },
+    {
+     "path": "examples/vulnerable_sample.py",
+     "sha3_256": "d9310f4c618bb62d6e08334361a84be1211413014c2431e927f3e5c7bbd6fcbb",
+     "size": 849
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "e12e533ce3a42d50506e3ec869ed5a07e856799528980393de6280f88f9bd232",
+     "size": 1328
+    },
+    {
+     "path": "src/pqc_lint/__init__.py",
+     "sha3_256": "53f2b71e5d61b2939acd6a6a3c726e948476bf748c0e6d9f8e36b42ca8949da2",
+     "size": 489
+    },
+    {
+     "path": "src/pqc_lint/action_runner.py",
+     "sha3_256": "a5a8997b5c30e554bea3c61f8a48e76289b059282a9621d215459c531a16d5e0",
+     "size": 2919
+    },
+    {
+     "path": "src/pqc_lint/cli.py",
+     "sha3_256": "a50bfbcb3f4d07a9f1cf696cd01c3fe770a44829c06953d3335cfaeb91e5c80c",
+     "size": 2814
+    },
+    {
+     "path": "src/pqc_lint/findings.py",
+     "sha3_256": "0f962c32e9a2c1c82ae7bb27e76c71ed5bbb3588d278f71e9f3ad0417ef052bc",
+     "size": 3897
+    },
+    {
+     "path": "src/pqc_lint/patterns/__init__.py",
+     "sha3_256": "59936efdb068ae5fe8a6dfb1c3a13beb7b93958468c4032ff11ddec4fdddb2a8",
+     "size": 871
+    },
+    {
+     "path": "src/pqc_lint/patterns/base.py",
+     "sha3_256": "593a700b8a6e4b8ae1e580d430da5ca80238d87d22c86833a1a683a36312e20c",
+     "size": 2466
+    },
+    {
+     "path": "src/pqc_lint/patterns/c_cpp.py",
+     "sha3_256": "0fb41c93932b2d951217c73ea8ff806020654a8b78478072be3670b03cae0e49",
+     "size": 1141
+    },
+    {
+     "path": "src/pqc_lint/patterns/go.py",
+     "sha3_256": "c03784fe0d71587ec2a02ec6d8eaae8c55b247fed6598b1ba2e6b6666d31f70a",
+     "size": 1209
+    },
+    {
+     "path": "src/pqc_lint/patterns/java.py",
+     "sha3_256": "26616528f084aef78d64d6fa2a6fa1032929011af4a17ca1a4aff707745354c0",
+     "size": 1492
+    },
+    {
+     "path": "src/pqc_lint/patterns/javascript.py",
+     "sha3_256": "db4890159aa95d240a1f937567140bada7b52e939a39f29c7a82d9338bd8c882",
+     "size": 1797
+    },
+    {
+     "path": "src/pqc_lint/patterns/python.py",
+     "sha3_256": "bc7384ddef553f4a778e767ad62d889046de87fbaf7004330b4a2db894cd15dd",
+     "size": 1927
+    },
+    {
+     "path": "src/pqc_lint/patterns/rust.py",
+     "sha3_256": "9e6a9a7e58f8e5cc232a9a32ae41a045ce107c1a7de334202a696dde8a5b834f",
+     "size": 1051
+    },
+    {
+     "path": "src/pqc_lint/reporters/__init__.py",
+     "sha3_256": "0042e3ace9d270fbbed18e3d81d2b32beaeff96ea43ff2440e8c3ce3be83633c",
+     "size": 579
+    },
+    {
+     "path": "src/pqc_lint/reporters/base.py",
+     "sha3_256": "11b9cf50aad59c159d0f7b5338ab0323c2fb5a05a270470953df79e7a6826dec",
+     "size": 273
+    },
+    {
+     "path": "src/pqc_lint/reporters/github.py",
+     "sha3_256": "ee506eb0d93af3bde7d896a64130781304776884078370adfa1abc16c979295c",
+     "size": 1559
+    },
+    {
+     "path": "src/pqc_lint/reporters/json_reporter.py",
+     "sha3_256": "56b42e302bf11e7c8cd8707b7cd86e34d19be514874c36801573c04dcfac318e",
+     "size": 283
+    },
+    {
+     "path": "src/pqc_lint/reporters/sarif.py",
+     "sha3_256": "58dd6bf3642b0b1152292097289dc645d1460cc4c94c881bee03305787a8d0c7",
+     "size": 2910
+    },
+    {
+     "path": "src/pqc_lint/reporters/text.py",
+     "sha3_256": "a2ed1a06a6ab982f4345e46387314adcba8ac07ef8c5461e4f9c0a7a7addd92a",
+     "size": 2966
+    },
+    {
+     "path": "src/pqc_lint/rules.py",
+     "sha3_256": "ef50477656e98ce4509ad1087f170bd1978b93dda6fcf00f9994ef6e06cd1f68",
+     "size": 5079
+    },
+    {
+     "path": "src/pqc_lint/scanner.py",
+     "sha3_256": "2f4d47197ed0d34e62515c5a75b08567d3ae794755cc495019b3fbd803a10571",
+     "size": 3871
+    },
+    {
+     "path": "src/pqc_lint/suggestions.py",
+     "sha3_256": "67211777f7d55531a65a6468d292a24a1cd34d832f74bd643ae29be229b89da2",
+     "size": 3061
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "6837a50ed0fca901f9c1863efa950ad10289c31fb682afdeb37c2917545b6323",
+     "size": 717
+    },
+    {
+     "path": "tests/fixtures/clean.py",
+     "sha3_256": "fee09caf09ce12b95265252ea455ad0c3d71c710ea25d4f99b1063bfa982890f",
+     "size": 108
+    },
+    {
+     "path": "tests/fixtures/vulnerable.go",
+     "sha3_256": "440ca2e6413dcf58436ad565db4d12f78ca2b655f3e0fe2bc386d9f2848b0307",
+     "size": 258
+    },
+    {
+     "path": "tests/fixtures/vulnerable.py",
+     "sha3_256": "b03d63f290d882003bd7972f236ff03c493f5e8747607b0503fad60230c92d1d",
+     "size": 456
+    },
+    {
+     "path": "tests/test_cli.py",
+     "sha3_256": "c756d53555dd907e158b20f8c312257a9d2224bb1d2fc8bac6cb382de8e58850",
+     "size": 2384
+    },
+    {
+     "path": "tests/test_findings.py",
+     "sha3_256": "30b1b27f3b999a6d918c50ea4c26d167ffd852bbecd06fdb8e662560669d6da0",
+     "size": 2830
+    },
+    {
+     "path": "tests/test_reporters.py",
+     "sha3_256": "7f8b5b70f1e9e6a13c2c636197c6fa40a15865e20fc89215920269f3e15fae85",
+     "size": 3688
+    },
+    {
+     "path": "tests/test_rules.py",
+     "sha3_256": "08962a6f5d318a1328af2a8d071fc4ebdb67e6f6a43026c35d9490fc2359c7f4",
+     "size": 968
+    },
+    {
+     "path": "tests/test_scanner_go.py",
+     "sha3_256": "143abad1a1facf0275859a05af5a38d0090d091a10e9cf0d8bfc290ca048613b",
+     "size": 1444
+    },
+    {
+     "path": "tests/test_scanner_javascript.py",
+     "sha3_256": "03cd5655d644dcf625c2499b1468311012ed6a5c494ed4f8658aa03073b4e33e",
+     "size": 1227
+    },
+    {
+     "path": "tests/test_scanner_python.py",
+     "sha3_256": "c5f93cda0ef1155b8d5cff75a6ecf412caa301f578a1dedcd1bbcf92316956fa",
+     "size": 2904
+    },
+    {
+     "path": "tests/test_suggestions.py",
+     "sha3_256": "7e1817d56e6803e1e6039846d9e585482a80f577de2088d3d3b08f617b1a0b64",
+     "size": 616
+    }
    ],
    "stats": {
     "source_files": 21,
@@ -6817,6 +8413,114 @@
     "tests/test_signer.py",
     "tests/test_spdx.py"
    ],
+   "ref": "3b6e4cfa693c7c3c0013222fbb779b7ce8bb528a",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "30c429e015b1958169565a2b49f70f519a00e0c321cfadd7d40a7bf958698bf9",
+     "size": 13828
+    },
+    {
+     "path": "examples/build_llama_mbom.py",
+     "sha3_256": "c9b7a91efee6e01aad0059ce1baca389351c2291621b14b862219c489b264377",
+     "size": 3909
+    },
+    {
+     "path": "examples/detect_dataset_swap.py",
+     "sha3_256": "74177b67b959342631170b69d497c9c451f3f81aeb148c81be8ccff6d7ec0dab",
+     "size": 3370
+    },
+    {
+     "path": "examples/mbom_to_spdx.py",
+     "sha3_256": "b2e71c084f68bbb5860938d75ef694cfe1e17a18d8184950e5fd19830c531476",
+     "size": 2852
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "241325501df058f201a79d3494a80253ad6b96dcb823ef509555035f68063c58",
+     "size": 989
+    },
+    {
+     "path": "src/pqc_mbom/__init__.py",
+     "sha3_256": "cdc994b286fc900ec7aa334a32768a9691b4dcb1c1ecca6dc6c74c9de00a9397",
+     "size": 967
+    },
+    {
+     "path": "src/pqc_mbom/component.py",
+     "sha3_256": "4297549cb769b5739711338f5986f3d3b87182bfcac96b0c931ccb43a4bed9b4",
+     "size": 5531
+    },
+    {
+     "path": "src/pqc_mbom/diff.py",
+     "sha3_256": "2d3da657a70e4b8c28125decbf24f3d79b6b0f4dbfc12e0bf824de57f9605fbc",
+     "size": 1245
+    },
+    {
+     "path": "src/pqc_mbom/errors.py",
+     "sha3_256": "7a2b81cfa0a288c91455a9f026314f18e102bdb7603c506a44f53eb60a979cb8",
+     "size": 744
+    },
+    {
+     "path": "src/pqc_mbom/mbom.py",
+     "sha3_256": "fb6022c923e4b9bcaaf1ad397832a08eab7b5547925e2cba9d992818eb1f6ff7",
+     "size": 9491
+    },
+    {
+     "path": "src/pqc_mbom/signer.py",
+     "sha3_256": "7ced5dc0290002ef3d341d96a75cb63952e874fd92ee184aa68eeb25fce182e8",
+     "size": 5323
+    },
+    {
+     "path": "src/pqc_mbom/spdx.py",
+     "sha3_256": "baafaeb424906494cdb72dbb57b70934113d8116747a312d2ba9eea05fc7729c",
+     "size": 12188
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "5d394e4195dda6a3e3943b1238cb3df7bcc59fcc8febaba1b70ef3218b17921c",
+     "size": 2511
+    },
+    {
+     "path": "tests/test_component.py",
+     "sha3_256": "305aaf36143b07dc7c0f3ad1e285cef27f0df1ab0a3c4477ff503332c635bbf1",
+     "size": 2289
+    },
+    {
+     "path": "tests/test_diff.py",
+     "sha3_256": "32e11ea2304eee956ed8dbd9f19b5a58545399a3b56ecdbee35bd347fc89b602",
+     "size": 2665
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "006a8b015aafe0dd9938306170658d95ea142ccc7bde784668d9e38d86c6edb8",
+     "size": 3390
+    },
+    {
+     "path": "tests/test_mbom.py",
+     "sha3_256": "90c4a368aeaddb0b5ddb347c9d6b601bb13fedccc7ca2d9b72be953a2f8da12a",
+     "size": 3215
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "054643b9078d19de234c096347ae38ecc0f290eb9943836ced7b3f4b448a8418",
+     "size": 2805
+    },
+    {
+     "path": "tests/test_spdx.py",
+     "sha3_256": "9c2c6a18be59c7e01fb921085b41dfe8f8590047eb058f66b7a0101a4d770e39",
+     "size": 1882
+    }
+   ],
    "stats": {
     "source_files": 7,
     "source_lines": 804,
@@ -7178,6 +8882,124 @@
     "tests/test_server.py",
     "tests/test_session.py",
     "tests/test_signer.py"
+   ],
+   "ref": "f39c96e4b25f60c5c15d70f84dddbf0d775d3f9e",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "a4b9271910c6d96eed39be7ff7db07a0c5fc3d956c6324a75eb7b03285a6289d",
+     "size": 738
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "73a05c92f5d20a9171e9795529b56706b56a7d03a5c5968b72c34284c2eb727c",
+     "size": 7412
+    },
+    {
+     "path": "examples/mutual_auth.py",
+     "sha3_256": "398a110271cf7ec26517a6f5e1a756b022bda5f5b7364c9be8b7af86e2ccea0e",
+     "size": 3217
+    },
+    {
+     "path": "examples/simple_client.py",
+     "sha3_256": "1d754d6ca172004edbd157d178e16442aefba0fe6e7d2dfd0edf214a5b6ba58b",
+     "size": 1301
+    },
+    {
+     "path": "examples/simple_server.py",
+     "sha3_256": "3e5915225f272bcd994b9b8c5508669cdcafa3c9ccbb701e978715df7d145020",
+     "size": 1103
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "93c8cc1e1a74ecfab222597e1975db200a83d529d87d806cda728a007fe51ba7",
+     "size": 569
+    },
+    {
+     "path": "src/pqc_mcp_transport/__init__.py",
+     "sha3_256": "e96495cdd4df9eba950f7772be8ec1bd7bcd5235ec2de47397a41379f0ae413d",
+     "size": 599
+    },
+    {
+     "path": "src/pqc_mcp_transport/audit.py",
+     "sha3_256": "652ff740a30605aa1dc8f397db31844fac5cdbf2b556a823c3cd1e79a37ca6e9",
+     "size": 1670
+    },
+    {
+     "path": "src/pqc_mcp_transport/client.py",
+     "sha3_256": "913c5c7d0ef6c5a2ea49892c3570f1e70535be0792158f6a660756a40ff86401",
+     "size": 5529
+    },
+    {
+     "path": "src/pqc_mcp_transport/errors.py",
+     "sha3_256": "39ac9b50cc3e7bf30243900c87433e6ef9bfc1a6069bbb09e428b0804793559d",
+     "size": 743
+    },
+    {
+     "path": "src/pqc_mcp_transport/handshake.py",
+     "sha3_256": "d918dbc23257753893adba923cd9d0efb59a041de4d33709cb81f20b30092b56",
+     "size": 6772
+    },
+    {
+     "path": "src/pqc_mcp_transport/middleware.py",
+     "sha3_256": "9b9ead54352890a8bd594ccd847ee515d396cb9eecf69eac5ee01860ff31e04d",
+     "size": 6993
+    },
+    {
+     "path": "src/pqc_mcp_transport/server.py",
+     "sha3_256": "ff1ad2725c65598929cfa66014d965de658a4d0b5ee59e610476a42f44b68e9c",
+     "size": 9426
+    },
+    {
+     "path": "src/pqc_mcp_transport/session.py",
+     "sha3_256": "6c8c29796a612647095ff4da33e2a4243557d817844c21de6389963be5229dc3",
+     "size": 2561
+    },
+    {
+     "path": "src/pqc_mcp_transport/signer.py",
+     "sha3_256": "2e51566518d726ef79c26cb06ffdaac65314be0c7c89ae3fb827c757c4ae19c8",
+     "size": 3518
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "5248d13b74c061715b2684044d8be236df7af3bc4257d41c84b7bd56f9d1e998",
+     "size": 1308
+    },
+    {
+     "path": "tests/test_client.py",
+     "sha3_256": "1d87e34a1fdd648897de737ef42d4dc3ca1c6594ce25b8f676a8bcdc7dc6269f",
+     "size": 1556
+    },
+    {
+     "path": "tests/test_handshake.py",
+     "sha3_256": "d4988cd0f6ef70d71f0e67afb1b45562645f720359f92a19d3cb4be54f98fed1",
+     "size": 3942
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "a5f2ae489ec5bd4d3c891999e43059e1a47615447b584591f4d12c29be467112",
+     "size": 4394
+    },
+    {
+     "path": "tests/test_server.py",
+     "sha3_256": "6b7f103eee13f940f96d3c1f43d5f37428dd163cd9b3b1250d5342d5c1a995e1",
+     "size": 3723
+    },
+    {
+     "path": "tests/test_session.py",
+     "sha3_256": "dd65fc77e212354941705df47b1f0adde0f71fa0c5e1d89905bb4139a672a161",
+     "size": 2971
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "4e4fcfae06b7ae664e6a72488cc85e2b9b9e38de5591fd950235b6f01609fe37",
+     "size": 3889
+    }
    ],
    "stats": {
     "source_files": 9,
@@ -7779,6 +9601,134 @@
     "tests/test_signer.py",
     "tests/test_verifier.py"
    ],
+   "ref": "83b80f2d675bd8b78bed47005e3417795d2bdec9",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "9e39f29989ac447f108d6a4652ea0894f8d263ac22a37c0c85f90e8b2a0911bf",
+     "size": 10824
+    },
+    {
+     "path": "examples/poisoning_attack_demo.py",
+     "sha3_256": "27737c7dad8f8dd2510deb80eb2aa43bdb90d3471a45f1b54548bbeb9cf40f75",
+     "size": 2719
+    },
+    {
+     "path": "examples/retrieve_and_verify.py",
+     "sha3_256": "64399ac5a5c63e2b9e1faf9b105ee4ae4f47ab069209739fa926da24a25430c4",
+     "size": 2455
+    },
+    {
+     "path": "examples/simple_ingest.py",
+     "sha3_256": "b973278a6081a8aae5ae6c62bac92859eb23af4d904a956c5a6f1afa9d53ba5f",
+     "size": 1731
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "96b8d653bd39ef8f5c642bbcd9489ca1e68f5b1e1a22fa2fd6fe1ab45dbbef29",
+     "size": 1330
+    },
+    {
+     "path": "src/pqc_rag_signing/__init__.py",
+     "sha3_256": "6d5570367f8528eb6c4e4ec25073606e008d2fb1fa8ce11fcca23bb6bfcb7b8c",
+     "size": 1108
+    },
+    {
+     "path": "src/pqc_rag_signing/adapters/__init__.py",
+     "sha3_256": "77463059b7d335d2e05485a3604f67b21582ac2aea6fdf8675a1fe7a64b727a7",
+     "size": 232
+    },
+    {
+     "path": "src/pqc_rag_signing/adapters/base.py",
+     "sha3_256": "661c363f5f77e4683b7622b2384969a8bec9e95e8e64f3516cc932e4ad885068",
+     "size": 1113
+    },
+    {
+     "path": "src/pqc_rag_signing/adapters/memory.py",
+     "sha3_256": "241313395d53c04976c71eea149150db05a8d3016e291b6bd1dd8881db5d1eca",
+     "size": 1733
+    },
+    {
+     "path": "src/pqc_rag_signing/audit.py",
+     "sha3_256": "9370b5378ea7211d51cbf49d6ff3c42e054f31359e13c3b511f54284c55ce5f4",
+     "size": 3414
+    },
+    {
+     "path": "src/pqc_rag_signing/chunk.py",
+     "sha3_256": "e20c3056420ad4883660e83bb56c1da086b91bbfc9b68aebbd5c46071ac84cd3",
+     "size": 3211
+    },
+    {
+     "path": "src/pqc_rag_signing/corpus.py",
+     "sha3_256": "b03f3c147045365a08d12a90214091c275cfd69c3ca929f2043c8f601257be67",
+     "size": 5951
+    },
+    {
+     "path": "src/pqc_rag_signing/errors.py",
+     "sha3_256": "6232c8a65aeccb54c3bd580dd54c322ce561416ec9f9f5dbb385fef442293a01",
+     "size": 795
+    },
+    {
+     "path": "src/pqc_rag_signing/signer.py",
+     "sha3_256": "7a764d7119d9cde69cba71402aea2d21e681b3b156ce690791fde221e642bbdd",
+     "size": 5604
+    },
+    {
+     "path": "src/pqc_rag_signing/verifier.py",
+     "sha3_256": "8639068a55019ba936422295273b217e3b8c02476d637f9edbdfa95abdab9265",
+     "size": 3635
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "9ea7bc6c3e0a8c8591204dfc8329d48ade97f94357181ece138ff07ba6632bc5",
+     "size": 1626
+    },
+    {
+     "path": "tests/test_adapters.py",
+     "sha3_256": "072f327f8057729141d01ae50a52b90856a08b8cfe3fcdaa89cf34525f0e96dc",
+     "size": 2086
+    },
+    {
+     "path": "tests/test_audit.py",
+     "sha3_256": "bae00a8373cab3c91207eaec4209199fbddc07533dd04f5dc8883f0d4c1500c6",
+     "size": 3150
+    },
+    {
+     "path": "tests/test_chunk.py",
+     "sha3_256": "d4e8c191042e3249ea78c8faf41dbc517a44ba2ecf634e84f1a36466eaebba37",
+     "size": 2617
+    },
+    {
+     "path": "tests/test_corpus.py",
+     "sha3_256": "513e636cb95ac215b9cac036d4f3e9ec0680dca54ad227c3f1cb5e5f9fc7710b",
+     "size": 4264
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "01fa0908fedabba8f40d086e3bf5784c1722209521a42c572d176a4f5ad1b4b4",
+     "size": 3358
+    },
+    {
+     "path": "tests/test_signer.py",
+     "sha3_256": "eafab35087e52def3efd7b7a7c1f5ba82ed805713f2fb98da18824e5f4988ebf",
+     "size": 4037
+    },
+    {
+     "path": "tests/test_verifier.py",
+     "sha3_256": "fa810f282305384d00c7b951aa549c05843185c832c5ffb5df2f73c66fbbef30",
+     "size": 3326
+    }
+   ],
    "stats": {
     "source_files": 10,
     "source_lines": 700,
@@ -8333,6 +10283,124 @@
     "tests/test_trace.py",
     "tests/test_verifier.py"
    ],
+   "ref": "fe24164fb791d5f077b3f3096b05d563bfbc39b0",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "9d1213b69c8c7798fb679bf92e18d678923ad67b353e6a031c5602e6f089701b",
+     "size": 9649
+    },
+    {
+     "path": "examples/legal_contract_review.py",
+     "sha3_256": "47e8e1261d319be82e1aad92916ae548e17aff636071564967e2efb8fcbe5a79",
+     "size": 3706
+    },
+    {
+     "path": "examples/medical_diagnosis.py",
+     "sha3_256": "b375d6f7eada5689af3776d0e6d7214df91802e8dca83e0ebc6e09325abc5f60",
+     "size": 3460
+    },
+    {
+     "path": "examples/tamper_detection.py",
+     "sha3_256": "b2c3ad2deaffb2a9ffa45836e2dd4fc8071af7b35db1233511efe2747823e42c",
+     "size": 2662
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "2a62ad436ddd4be29ce7945146de2356041cf8ae9289af433642180a88b8d128",
+     "size": 1099
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/__init__.py",
+     "sha3_256": "f4b900a916170f92d42f0b79c9ad8249ff5596e09bf7086a9882c73b5c6cf438",
+     "size": 1357
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/errors.py",
+     "sha3_256": "464515a17284d602e4a4d22db1a69863b6c4a28b460d23721bc16be4e358faec",
+     "size": 1100
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/merkle.py",
+     "sha3_256": "b8b546472d8452c33dc89a44a9e1881b3f0763c8ada38db772dce3487585b3e0",
+     "size": 4424
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/proof.py",
+     "sha3_256": "c79cde15d274cae7cbecc1d6abe0f74bf9bf7406780b39b333b027a92b6bd227",
+     "size": 2004
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/recorder.py",
+     "sha3_256": "c8c3c880916bae1fb05716ddcd3364227ae826090fdd26b9a5040c9adc4569aa",
+     "size": 5439
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/step.py",
+     "sha3_256": "1e6a77765771390fd168bf36d8aed2ab0f173f96774826a7c6698c86ac9ed107",
+     "size": 5271
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/trace.py",
+     "sha3_256": "bb933ed15462b9491f81f096e1f3c12fc5c44ff58d665f9920368548e923ac79",
+     "size": 5528
+    },
+    {
+     "path": "src/pqc_reasoning_ledger/verifier.py",
+     "sha3_256": "375d8582b4f339c78812d7ed82be610ca51a2e0b880b3364a92f34d1d6328e8d",
+     "size": 3278
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "d329717018f4d9ae46571f2a1e6ecd6085d1f591ebfedf6444c2001220496a00",
+     "size": 725
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "17e3729d5a5c396453a9501026ce934c7a08237fbe929e638abb4241b0a71d1b",
+     "size": 2913
+    },
+    {
+     "path": "tests/test_merkle.py",
+     "sha3_256": "9d51488f75aa951acd9b17723c5afd44c3d98b8077e11fdbaa7a82c588b4ded3",
+     "size": 1911
+    },
+    {
+     "path": "tests/test_proof.py",
+     "sha3_256": "52de3e38ea5fe6f32f8b9d6b42bd84ffb9469bbf2866280df56cb91a05187cd6",
+     "size": 1992
+    },
+    {
+     "path": "tests/test_recorder.py",
+     "sha3_256": "57edb1e8ae6e26262282b8a4413869d5dbc0bb40537ff30830b3b1d071cf835c",
+     "size": 3110
+    },
+    {
+     "path": "tests/test_step.py",
+     "sha3_256": "63fc203dc30de2440b1d1fa04d92496389d791d09896950777f329aceb4bdd70",
+     "size": 3043
+    },
+    {
+     "path": "tests/test_trace.py",
+     "sha3_256": "4606ebea6c6e3cc6c5b1b481e0430b84e6175a25979ecaa9ca50aed09fe48841",
+     "size": 2353
+    },
+    {
+     "path": "tests/test_verifier.py",
+     "sha3_256": "e4f340cbd553d0ae2fed53e6ade62a56a7d6bfc236e0ed887c9b00093e2d42bf",
+     "size": 2682
+    }
+   ],
    "stats": {
     "source_files": 8,
     "source_lines": 688,
@@ -8798,6 +10866,104 @@
     "tests/test_merkle.py",
     "tests/test_record.py",
     "tests/test_verifier.py"
+   ],
+   "ref": "1f28c70b5443781ab9058fd233eaeca04d2a597c",
+   "file_hashes": [
+    {
+     "path": "LICENSE",
+     "sha3_256": "abdcf10f6588f1abfa23a55fbef23267a620b3c67695e93577af0a1d7f881640",
+     "size": 11325
+    },
+    {
+     "path": "README.md",
+     "sha3_256": "f0c5a78017ef0c5da40e573d69c1abc6d70a48f1167a850f9f6e2da0364f9adb",
+     "size": 13563
+    },
+    {
+     "path": "examples/commit_corpus.py",
+     "sha3_256": "1cbe057a689b87e9d6a785c7d173ac78a4618f19ee0011fc055c1a4efb533ae3",
+     "size": 2007
+    },
+    {
+     "path": "examples/detect_false_inclusion_claim.py",
+     "sha3_256": "6564f6d84d8ce7a0b79f794832bd78169efe389a6dbd1fc50e37ad08397ba37c",
+     "size": 1416
+    },
+    {
+     "path": "examples/prove_inclusion.py",
+     "sha3_256": "242d2f452b75c24553e6eb8f0ee94c191933aa08a54f914e40093dc7e5564658",
+     "size": 1725
+    },
+    {
+     "path": "pyproject.toml",
+     "sha3_256": "f63b2d6922c1a87e7daca339a31379be6f78b17a9c7e59ba7947ed1b93acbae0",
+     "size": 1133
+    },
+    {
+     "path": "src/pqc_training_data/__init__.py",
+     "sha3_256": "28470c01e8482684e05b681405ea550c6ea821a087298d627472410972cfd92a",
+     "size": 946
+    },
+    {
+     "path": "src/pqc_training_data/commitment.py",
+     "sha3_256": "792a5d4997be69e9eeb0eafb1c0d929bb2b2672e93d472bfc68eaf1996fef958",
+     "size": 6108
+    },
+    {
+     "path": "src/pqc_training_data/errors.py",
+     "sha3_256": "f27e79b0e655413d0165f8b6a0bb0eb653f97a6b9d4b1aedbd1f1567907d57d1",
+     "size": 536
+    },
+    {
+     "path": "src/pqc_training_data/merkle.py",
+     "sha3_256": "acf925a0c2054a8f18be991827f2892549f4bceb54496d0d246d6127fc7f3da5",
+     "size": 5055
+    },
+    {
+     "path": "src/pqc_training_data/record.py",
+     "sha3_256": "dde4de277cc6cbd36e2dfb5372a2e998e3ed3df9ad1894e68f6e823250e2af53",
+     "size": 2021
+    },
+    {
+     "path": "src/pqc_training_data/verifier.py",
+     "sha3_256": "6fd236b1821308ead7f8ce9165453d493a11916ae0c3f93bc82d8012550577fa",
+     "size": 2823
+    },
+    {
+     "path": "tests/__init__.py",
+     "sha3_256": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a",
+     "size": 0
+    },
+    {
+     "path": "tests/conftest.py",
+     "sha3_256": "bd881713c8f024318c06887f0fd55aa3d7c58f141efe069bdab58f696f2fda86",
+     "size": 1197
+    },
+    {
+     "path": "tests/test_commitment.py",
+     "sha3_256": "c2f4a84ada200c0d227002c86497dba13b1beefe4dae24fe69495c72930ff06e",
+     "size": 3348
+    },
+    {
+     "path": "tests/test_integration.py",
+     "sha3_256": "6c9b8573e8780b9b36c043986033e5180ef8266c733424ea165c6be6e780b48b",
+     "size": 2781
+    },
+    {
+     "path": "tests/test_merkle.py",
+     "sha3_256": "b6c1904a0230a6aaa45d9faccc07e8f9f77892f7bfbb7cc52cfc6cd67039c4bb",
+     "size": 3821
+    },
+    {
+     "path": "tests/test_record.py",
+     "sha3_256": "f848c859e2a1bfd8dc1430f92d45eccaba2efe782caee3c0624268926c03b233",
+     "size": 1368
+    },
+    {
+     "path": "tests/test_verifier.py",
+     "sha3_256": "44989a4b38b14bea4629ec4b631d1ed9181d54daa7b7de4c700c2c757d8d2da8",
+     "size": 3505
+    }
    ],
    "stats": {
     "source_files": 6,

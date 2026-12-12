@@ -56,6 +56,10 @@ export interface CatalogTool {
   api: ToolApiEntry[];
   action: ToolAction | null;
   files: string[];
+  /** commit the file hashes come from (null without git at build time) */
+  ref: string | null;
+  /** SHA3-256 and size of each file as committed at `ref` */
+  file_hashes: { path: string; sha3_256: string; size: number }[];
   stats: { source_files: number; source_lines: number; test_files: number; test_count: number; example_count: number };
   github_url: string;
   pypi_url: string;
@@ -182,11 +186,11 @@ export function actionWorkflow(tool: CatalogTool): string | null {
   ].join('\n');
 }
 
-export function githubBlobUrl(dir: string, path: string): string {
-  return `${TOOLS_REPO}/blob/${TOOLS_BRANCH}/tools/${dir}/${path}`;
+export function githubBlobUrl(dir: string, path: string, ref: string | null = null): string {
+  return `${TOOLS_REPO}/blob/${ref ?? TOOLS_BRANCH}/tools/${dir}/${path}`;
 }
 
-export function githubRawUrl(dir: string, path: string): string {
+export function githubRawUrl(dir: string, path: string, ref: string | null = null): string {
   const repo = TOOLS_REPO.replace('https://github.com/', '');
-  return `https://raw.githubusercontent.com/${repo}/${TOOLS_BRANCH}/tools/${dir}/${path}`;
+  return `https://raw.githubusercontent.com/${repo}/${ref ?? TOOLS_BRANCH}/tools/${dir}/${path}`;
 }
