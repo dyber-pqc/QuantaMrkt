@@ -4,7 +4,10 @@ import tailwind from '@astrojs/tailwind';
 
 export default defineConfig({
   output: 'server',
-  adapter: cloudflare(),
+  adapter: cloudflare({
+    // Adds a `scheduled` handler for the Cron Trigger in wrangler.toml
+    workerEntryPoint: { path: 'src/worker.ts' },
+  }),
   integrations: [tailwind()],
   site: 'https://quantamrkt.com',
   security: {

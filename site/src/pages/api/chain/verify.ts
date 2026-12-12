@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { verifyBlockChain, getLatestBlock } from '../../../lib/pqc-chain';
+import { getPlatformSigner } from '../../../lib/pqc-signer';
 
 export const GET: APIRoute = async ({ locals }) => {
   const json = (obj: unknown, status = 200) =>
@@ -10,6 +11,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
     const verification = await verifyBlockChain(db);
     const latest = await getLatestBlock(db);
+    const signer = await getPlatformSigner(db);
 
     return json({
       valid: verification.valid,
@@ -20,6 +22,14 @@ export const GET: APIRoute = async ({ locals }) => {
         timestamp: latest.timestamp,
         entries_count: latest.entries_count,
       } : null,
+      signatures: {
+        algorithm: 'ML-DSA-87',
+        valid: verification.signatures_valid ?? 0,
+        missing: verification.signatures_missing ?? 0,
+        retired_key: verification.signatures_retired_key ?? 0,
+        signer: signer ? 'ready' : 'unavailable',
+        public_key_url: '/.well-known/pqc-public-key',
+      },
       errors: verification.errors,
     });
   } catch (err: any) {

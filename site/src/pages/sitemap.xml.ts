@@ -3,6 +3,7 @@ import type { APIRoute } from 'astro';
 const STATIC_PAGES = [
   '/',
   '/models',
+  '/tools',
   '/agents',
   '/explore',
   '/scan',
@@ -33,12 +34,12 @@ export const GET: APIRoute = async ({ locals }) => {
   if (db) {
     try {
       const modelsResult = await db
-        .prepare('SELECT slug, updated_at FROM models ORDER BY updated_at DESC')
-        .all<{ slug: string; updated_at: string }>();
+        .prepare('SELECT slug, category, updated_at FROM models ORDER BY updated_at DESC')
+        .all<{ slug: string; category: string | null; updated_at: string }>();
 
       for (const model of modelsResult.results ?? []) {
         urls.push({
-          loc: `${SITE_URL}/models/${model.slug}`,
+          loc: `${SITE_URL}/${model.category === 'tool' ? 'tools' : 'models'}/${model.slug}`,
           changefreq: 'weekly',
           priority: '0.7',
         });

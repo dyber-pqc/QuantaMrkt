@@ -3,6 +3,7 @@ import { createModel, createVersion, logActivity } from '../../../lib/db';
 import { getApiUser } from '../../../lib/api-auth';
 import { appendLogEntry, sha256 } from '../../../lib/transparency';
 import { createBlock } from '../../../lib/pqc-chain';
+import { getPlatformSigner } from '../../../lib/pqc-signer';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '../../../lib/rate-limit';
 
 export const POST: APIRoute = async ({ request, locals }) => {
@@ -124,9 +125,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const fileHashes = files.map((f) => f.hash).join('|');
     const manifestHash = await sha256(`${repoId}|${new Date().toISOString()}|${fileHashes}`);
 
-    // Generate a pseudo PQC registry signature
-    const sigPayload = `registry:${slug}:${manifestHash}`;
-    const signatureHex = await sha256(sigPayload + ':ml-dsa-65');
+    // Real ML-DSA-87 registry signature over the canonical file manifest.
+    // If the platform key is unavailable the model is stored unsigned.
+    const signer = await getPlatformSigner(db);
+    const sig = signer ? signer.signModel(slug, 'v1.0.0', files) : null;
 
     // Create version with files and registry signature
     await createVersion(db, model.id, {
@@ -134,14 +136,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
       manifestHash,
       r2ManifestKey: `manifests/${slug}/v1.0.0.json`,
       files,
-      signatures: [
-        {
-          signerDid: 'did:quantamrkt:registry:shield-v1',
-          algorithm: 'ML-DSA-65',
-          signatureHex,
-          attestationType: 'registry',
-        },
-      ],
+      signatures: sig
+        ? [
+            {
+              signerDid: sig.signer_did,
+              algorithm: sig.algorithm,
+              signatureHex: sig.signature_hex,
+              attestationType: sig.attestation_type,
+              messageHash: sig.message_hash,
+              publicKeyHex: sig.public_key_hex,
+            },
+          ]
+        : [],
     });
 
     // Calculate and store HNDL assessment

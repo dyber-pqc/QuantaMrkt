@@ -152,32 +152,29 @@ export async function getModels(
       break;
   }
 
-  // Count query
+  // Count query. Only join hndl_assessments when filtering by risk; the join
+  // costs a lookup per row. Totals are cached briefly because COUNT reads
+  // every matching row, and D1 bills per row read.
   const countSql = `
     SELECT COUNT(*) as total
     FROM models m
-    LEFT JOIN hndl_assessments h ON h.model_id = m.id
+    ${risk ? 'JOIN hndl_assessments h ON h.model_id = m.id' : ''}
     ${where}
   `;
-  const countResult = await db.prepare(countSql).bind(...params).first<{ total: number }>();
-  const total = countResult?.total ?? 0;
+  const total = await cachedCount(db, countSql, params);
 
-  // Data query
+  // Data query. Per-row columns are correlated subqueries so they are only
+  // evaluated for the rows on this page, and ORDER BY can walk an index
+  // (see migrations/004_read_indexes.sql) instead of sorting the table.
   const dataSql = `
     SELECT
       m.*,
-      lv.version AS latest_version,
+      ${LATEST_VERSION_SQL} AS latest_version,
       (SELECT COUNT(*) FROM model_versions WHERE model_id = m.id) AS version_count,
-      (SELECT COUNT(*) FROM signatures s
-       JOIN model_versions mv ON mv.id = s.version_id
-       WHERE mv.model_id = m.id) AS signature_count,
+      ${SIGNATURE_COUNT_SQL} AS signature_count,
       h.risk_level,
       h.risk_score
     FROM models m
-    LEFT JOIN (
-      SELECT model_id, version, ROW_NUMBER() OVER (PARTITION BY model_id ORDER BY created_at DESC) AS rn
-      FROM model_versions
-    ) lv ON lv.model_id = m.id AND lv.rn = 1
     LEFT JOIN hndl_assessments h ON h.model_id = m.id
     ${where}
     ORDER BY ${orderBy}
@@ -187,6 +184,39 @@ export async function getModels(
   const dataParams = [...params, limit, offset];
   const dataResult = await db.prepare(dataSql).bind(...dataParams).all<Model>();
   return { models: dataResult.results ?? [], total };
+}
+
+const LATEST_VERSION_SQL =
+  '(SELECT version FROM model_versions WHERE model_id = m.id ORDER BY created_at DESC LIMIT 1)';
+const SIGNATURE_COUNT_SQL = `(SELECT COUNT(*) FROM signatures s
+       JOIN model_versions mv ON mv.id = s.version_id
+       WHERE mv.model_id = m.id)`;
+
+// ---- Count cache ----
+// Per-isolate memo for COUNT(*) results. Isolates are reused across many
+// requests, so repeated page views (and crawlers paging through results)
+// skip the count. Totals may lag by up to COUNT_TTL_MS, which is fine for
+// "Showing 20 of N".
+const COUNT_TTL_MS = 5 * 60 * 1000;
+const COUNT_CACHE_MAX = 500;
+const countCache = new Map<string, { value: number; expires: number }>();
+
+export async function cachedCount(db: D1Database, sql: string, params: unknown[] = []): Promise<number> {
+  const key = sql.replace(/\s+/g, ' ') + '|' + JSON.stringify(params);
+  const now = Date.now();
+  const hit = countCache.get(key);
+  if (hit && hit.expires > now) return hit.value;
+
+  const row = await db.prepare(sql).bind(...params).first<Record<string, number>>();
+  const value = row ? Number(Object.values(row)[0] ?? 0) : 0;
+
+  if (countCache.size >= COUNT_CACHE_MAX) {
+    // Drop the oldest entry (Map keeps insertion order)
+    const oldest = countCache.keys().next().value;
+    if (oldest !== undefined) countCache.delete(oldest);
+  }
+  countCache.set(key, { value, expires: now + COUNT_TTL_MS });
+  return value;
 }
 
 export async function getModelBySlug(db: D1Database, slug: string): Promise<ModelDetail | null> {
@@ -287,7 +317,14 @@ export async function createVersion(
     manifestHash: string;
     r2ManifestKey?: string;
     files: { filename: string; hash: string; size: number }[];
-    signatures: { signerDid: string; algorithm: string; signatureHex: string; attestationType?: string }[];
+    signatures: {
+      signerDid: string;
+      algorithm: string;
+      signatureHex: string;
+      attestationType?: string;
+      messageHash?: string | null;
+      publicKeyHex?: string | null;
+    }[];
   },
 ): Promise<ModelVersion> {
   const fileCount = data.files.length;
@@ -316,10 +353,13 @@ export async function createVersion(
   const sigStmts = data.signatures.map((s) =>
     db
       .prepare(
-        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at)
-         VALUES (?, ?, ?, ?, ?, datetime('now'))`,
+        `INSERT INTO signatures (version_id, signer_did, algorithm, signature_hex, attestation_type, signed_at, message_hash, public_key_hex)
+         VALUES (?, ?, ?, ?, ?, datetime('now'), ?, ?)`,
       )
-      .bind(version.id, s.signerDid, s.algorithm, s.signatureHex, s.attestationType ?? null),
+      .bind(
+        version.id, s.signerDid, s.algorithm, s.signatureHex, s.attestationType ?? null,
+        s.messageHash ?? null, s.publicKeyHex ?? null,
+      ),
   );
 
   const batchStmts = [...fileStmts, ...sigStmts];
@@ -510,15 +550,11 @@ export async function getTrendingModels(db: D1Database, limit: number = 10): Pro
   const result = await db
     .prepare(
       `SELECT m.*,
-        lv.version AS latest_version,
-        (SELECT COUNT(*) FROM signatures s JOIN model_versions mv ON mv.id = s.version_id WHERE mv.model_id = m.id) AS signature_count,
+        ${LATEST_VERSION_SQL} AS latest_version,
+        ${SIGNATURE_COUNT_SQL} AS signature_count,
         h.risk_level,
         h.risk_score
        FROM models m
-       LEFT JOIN (
-         SELECT model_id, version, ROW_NUMBER() OVER (PARTITION BY model_id ORDER BY created_at DESC) AS rn
-         FROM model_versions
-       ) lv ON lv.model_id = m.id AND lv.rn = 1
        LEFT JOIN hndl_assessments h ON h.model_id = m.id
        ORDER BY m.downloads DESC
        LIMIT ?`,

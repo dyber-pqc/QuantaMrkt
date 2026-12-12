@@ -1,8 +1,13 @@
 ---
 import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { getKeyHistory } from '../lib/pqc-signer';
 
 const env = (Astro.locals as any).runtime?.env ?? {};
-const publicKeyHex: string = env.PLATFORM_ML_DSA_PUBLIC_KEY || 'NOT_YET_CONFIGURED';
+// The active key from the key history (the secret copy predates rotation)
+const activeKey: string | null = env.DB
+  ? await getKeyHistory(env.DB).then((ks) => ks.find((k) => k.status === 'active')?.publicKeyHex ?? null).catch(() => null)
+  : null;
+const publicKeyHex: string = activeKey || 'NOT_YET_CONFIGURED';
 const keyConfigured = publicKeyHex !== 'NOT_YET_CONFIGURED' && publicKeyHex.length > 64;
 const truncatedKey = keyConfigured
   ? `${publicKeyHex.slice(0, 64)}...${publicKeyHex.slice(-64)}`
@@ -114,15 +119,15 @@ const truncatedKey = keyConfigured
         <ol class="space-y-3 text-xs text-gray-400">
           <li class="flex items-start gap-2">
             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-electric/10 text-electric text-[10px] font-bold flex-shrink-0">1</span>
-            <span>The signing service computes a <strong class="text-gray-300">SHA3-256 hash</strong> of the canonical model manifest (slug + file hashes + version).</span>
+            <span>The registry computes a <strong class="text-gray-300">SHA3-256 hash</strong> of the canonical model manifest: Python <code class="text-gray-300">json.dumps(&#123;"files": [&#123;"filename", "hash", "size"&#125;, ...], "slug", "version"&#125;, sort_keys=True)</code>, files sorted by filename.</span>
           </li>
           <li class="flex items-start gap-2">
             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-electric/10 text-electric text-[10px] font-bold flex-shrink-0">2</span>
-            <span>The hash is signed with <strong class="text-gray-300">ML-DSA-87</strong> using the platform's private key (stored as a GitHub secret).</span>
+            <span>The 32-byte hash is signed with <strong class="text-gray-300">ML-DSA-87</strong> using the platform's private key. Chain blocks are signed the same way over their 32-byte block hash.</span>
           </li>
           <li class="flex items-start gap-2">
             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-electric/10 text-electric text-[10px] font-bold flex-shrink-0">3</span>
-            <span>The signature and message hash are pushed to the QuantaMrkt API and recorded in the transparency log.</span>
+            <span>The signature, message hash and public key are stored with the model and returned by <code class="text-gray-300">/api/v1/verify/&lt;slug&gt;</code>.</span>
           </li>
           <li class="flex items-start gap-2">
             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-electric/10 text-electric text-[10px] font-bold flex-shrink-0">4</span>

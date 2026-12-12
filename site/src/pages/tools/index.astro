@@ -1,0 +1,316 @@
+---
+import MarketingLayout from '../../layouts/MarketingLayout.astro';
+import {
+  CATALOG_TOOLS,
+  TOOL_GROUPS,
+  TOOLS_REPO,
+  toolAlgorithms,
+  toolDirFromSourceUrl,
+  type CatalogTool,
+} from '../../lib/tools';
+
+// Registry entries (slug, signature) for the tools in the catalog
+const db = (Astro.locals as any).runtime?.env?.DB as D1Database | undefined;
+const registry = new Map<string, { slug: string; verified: number; signed: number }>();
+if (db) {
+  try {
+    const rows = await db
+      .prepare(
+        `SELECT m.slug, m.source_url, m.verified,
+                EXISTS (SELECT 1 FROM signatures s JOIN model_versions v ON v.id = s.version_id
+                        WHERE v.model_id = m.id AND s.attestation_type = 'pqc_registry') AS signed
+         FROM models m WHERE m.category = 'tool'`,
+      )
+      .all<{ slug: string; source_url: string; verified: number; signed: number }>();
+    for (const r of rows.results ?? []) {
+      const dir = toolDirFromSourceUrl(r.source_url);
+      if (dir) registry.set(dir, { slug: r.slug, verified: r.verified, signed: r.signed });
+    }
+  } catch {
+    // the catalog still renders without registry data
+  }
+}
+
+const href = (t: CatalogTool) => `/tools/${registry.get(t.dir)?.slug ?? t.dir}`;
+const byDir = new Map(CATALOG_TOOLS.map((t) => [t.dir, t]));
+const groups = TOOL_GROUPS.map((g) => ({ ...g, tools: g.dirs.map((d) => byDir.get(d)).filter(Boolean) as CatalogTool[] }));
+const grouped = new Set(TOOL_GROUPS.flatMap((g) => g.dirs));
+const ungrouped = CATALOG_TOOLS.filter((t) => !grouped.has(t.dir));
+if (ungrouped.length) groups.push({ id: 'other', label: 'More tools', blurb: '', dirs: [], tools: ungrouped });
+
+const totalTests = CATALOG_TOOLS.reduce((n, t) => n + t.stats.test_count, 0);
+const totalLines = CATALOG_TOOLS.reduce((n, t) => n + t.stats.source_lines, 0);
+const signedCount = CATALOG_TOOLS.filter((t) => registry.get(t.dir)?.signed).length;
+const algoFilters = ['ML-DSA', 'ML-KEM', 'SHA3-256', 'AES-256-GCM', 'Merkle tree'];
+---
+
+<MarketingLayout
+  title="PQC Tools"
+  description={`${CATALOG_TOOLS.length} open-source post-quantum security tools for AI systems: MCP transport, RAG signing, agent wallets, model BOMs, attestation and more. All on PyPI, ${totalTests} tests.`}
+  canonical="https://quantamrkt.com/tools"
+>
+  <section class="relative overflow-hidden border-b border-white/5">
+    <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(0,212,255,0.08),transparent_60%)]"></div>
+    <div class="relative mx-auto max-w-7xl px-6 pt-14 pb-12">
+      <nav class="mb-6 text-xs text-gray-500" aria-label="Breadcrumb">
+        <a href="/models" class="hover:text-gray-300">Registry</a>
+        <span class="mx-1.5 text-gray-700">/</span>
+        <span class="text-gray-300">Tools</span>
+      </nav>
+      <div class="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+        <div class="max-w-2xl">
+          <h1 class="text-4xl font-bold tracking-tight md:text-5xl">PQC tools for AI systems</h1>
+          <p class="mt-4 text-lg text-gray-400">
+            Open-source Python packages that put ML-DSA signatures and ML-KEM encryption into the parts of an AI stack
+            that classical crypto protects today: agent connections, retrieval, credentials, model inventories, boot
+            and GPU memory.
+          </p>
+          <div class="mt-6 flex flex-wrap gap-3">
+            <a href="#catalog" class="btn-primary text-sm">Browse tools</a>
+            <a href={`${TOOLS_REPO}/tree/main/tools`} target="_blank" rel="noopener" class="btn-secondary text-sm">Source on GitHub</a>
+          </div>
+        </div>
+        <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:w-[30rem] lg:grid-cols-2">
+          <div class="rounded-xl border border-white/5 bg-navy-800/80 px-4 py-3">
+            <dt class="text-[11px] uppercase tracking-wider text-gray-500">Tools</dt>
+            <dd class="mt-1 font-mono text-2xl font-bold text-white">{CATALOG_TOOLS.length}</dd>
+          </div>
+          <div class="rounded-xl border border-white/5 bg-navy-800/80 px-4 py-3">
+            <dt class="text-[11px] uppercase tracking-wider text-gray-500">Tests</dt>
+            <dd class="mt-1 font-mono text-2xl font-bold text-quantum">{totalTests}</dd>
+          </div>
+          <div class="rounded-xl border border-white/5 bg-navy-800/80 px-4 py-3">
+            <dt class="text-[11px] uppercase tracking-wider text-gray-500">Lines of Python</dt>
+            <dd class="mt-1 font-mono text-2xl font-bold text-white">{totalLines.toLocaleString()}</dd>
+          </div>
+          <div class="rounded-xl border border-white/5 bg-navy-800/80 px-4 py-3">
+            <dt class="text-[11px] uppercase tracking-wider text-gray-500">Signed in registry</dt>
+            <dd class="mt-1 font-mono text-2xl font-bold text-electric">{signedCount}/{CATALOG_TOOLS.length}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="catalog" class="mx-auto max-w-7xl px-6 py-10">
+    <!-- Filters -->
+    <div class="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div class="relative w-full lg:max-w-sm">
+        <svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+        <input
+          id="tool-search"
+          type="search"
+          placeholder="Search tools, keywords, packages..."
+          class="w-full rounded-lg border border-white/10 bg-navy-800 py-2.5 pl-9 pr-3 text-sm text-white placeholder-gray-500 focus:border-electric/40 focus:outline-none"
+          autocomplete="off"
+        />
+      </div>
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by group">
+        <button type="button" data-group="all" class="group-filter rounded-full border border-electric/30 bg-electric/10 px-3 py-1 text-xs font-medium text-electric">All</button>
+        {groups.map((g) => (
+          <button type="button" data-group={g.id} class="group-filter rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-gray-400 hover:text-white">{g.label}</button>
+        ))}
+      </div>
+    </div>
+    <div class="mb-8 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by algorithm">
+      <span class="mr-1 text-xs text-gray-500">Uses:</span>
+      {algoFilters.map((a) => (
+        <button type="button" data-algo={a} class="algo-filter rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-gray-400 hover:text-white">{a}</button>
+      ))}
+      <span id="tool-count" class="ml-auto text-xs text-gray-500"></span>
+    </div>
+
+    {groups.map((g) => (
+      <div class="tool-group mb-12" data-group={g.id}>
+        <div class="mb-4 flex items-baseline justify-between gap-4 border-b border-white/5 pb-3">
+          <div>
+            <h2 class="text-lg font-semibold text-white">{g.label}</h2>
+            {g.blurb && <p class="mt-0.5 text-sm text-gray-500">{g.blurb}</p>}
+          </div>
+          <span class="text-xs text-gray-600">{g.tools.length} tools</span>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {g.tools.map((t) => {
+            const algos = toolAlgorithms(t);
+            const reg = registry.get(t.dir);
+            const search = [t.package, t.description, t.dir, ...t.keywords].join(' ').toLowerCase();
+            return (
+              <article
+                class="tool-card group relative flex flex-col rounded-xl border border-white/5 bg-navy-800 p-5 transition-colors hover:border-electric/25"
+                data-search={search}
+                data-algos={algos.map((a) => a.label).join('|')}
+              >
+                <div class="mb-3 flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <h3 class="truncate font-mono text-[15px] font-semibold text-white group-hover:text-electric">
+                      <a href={href(t)} class="after:absolute after:inset-0">{t.package}</a>
+                    </h3>
+                    <p class="mt-0.5 text-[11px] text-gray-500">v{t.version} · {t.license} · Python {t.requires_python.replace('>=', '≥ ')}</p>
+                  </div>
+                  {reg?.signed ? (
+                    <span class="inline-flex flex-shrink-0 items-center gap-1 rounded-md border border-quantum/20 bg-quantum/10 px-1.5 py-0.5 text-[10px] font-medium text-quantum" title="Files signed in the QuantaMrkt registry with ML-DSA-87">
+                      <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.352.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
+                      Signed
+                    </span>
+                  ) : null}
+                </div>
+                <p class="mb-4 line-clamp-3 text-sm text-gray-400">{t.description}</p>
+                <div class="mb-4 flex flex-wrap gap-1.5">
+                  {algos.map((a) => (
+                    <span class:list={['rounded px-1.5 py-0.5 font-mono text-[10px]', a.pqc ? 'bg-electric/10 text-electric' : 'bg-white/5 text-gray-400']}>{a.label}</span>
+                  ))}
+                  {t.scripts.length > 0 && <span class="rounded bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-400">CLI</span>}
+                  {t.action && <span class="rounded bg-purple-500/10 px-1.5 py-0.5 font-mono text-[10px] text-purple-300">GitHub Action</span>}
+                </div>
+                <div class="mt-auto flex items-center justify-between gap-3 border-t border-white/5 pt-3">
+                  <button
+                    type="button"
+                    class="copy-install relative z-10 inline-flex min-w-0 items-center gap-2 rounded-md bg-navy-900 px-2.5 py-1.5 font-mono text-[11px] text-gray-300 hover:text-white"
+                    data-copy={`pip install ${t.package}`}
+                    title="Copy install command"
+                  >
+                    <span class="text-gray-600">$</span><span class="truncate">pip install {t.package}</span>
+                  </button>
+                  <span class="flex-shrink-0 text-[11px] text-gray-500" title={`${t.stats.test_count} tests in ${t.stats.test_files} files`}>
+                    <span class="font-mono text-quantum">{t.stats.test_count}</span> tests
+                  </span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    ))}
+
+    <p id="no-tools" class="hidden rounded-xl border border-white/5 bg-navy-800 px-6 py-12 text-center text-sm text-gray-500">
+      No tools match. <button type="button" id="reset-filters" class="text-electric hover:underline">Clear filters</button>
+    </p>
+  </section>
+
+  <section class="border-t border-white/5 bg-navy-800/40">
+    <div class="mx-auto grid max-w-7xl gap-6 px-6 py-12 md:grid-cols-3">
+      <div>
+        <h2 class="text-sm font-semibold text-white">Built on QuantumShield</h2>
+        <p class="mt-2 text-sm text-gray-400">
+          Every tool uses <a href="/docs" class="text-electric hover:underline">QuantumShield</a> for keys and signatures:
+          FIPS 204 ML-DSA for signing, FIPS 203 ML-KEM for key exchange, SHA3-256 for hashing.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-sm font-semibold text-white">Verifiable releases</h2>
+        <p class="mt-2 text-sm text-gray-400">
+          Each tool's files are listed with their SHA3-256 hashes and signed by the registry with ML-DSA-87. Every tool
+          page can check its files against GitHub in your browser.
+        </p>
+      </div>
+      <div>
+        <h2 class="text-sm font-semibold text-white">Open source</h2>
+        <p class="mt-2 text-sm text-gray-400">
+          Apache-2.0 licensed, developed in the <a href={TOOLS_REPO} target="_blank" rel="noopener" class="text-electric hover:underline">QuantaMrkt monorepo</a>.
+          Issues and pull requests are welcome.
+        </p>
+      </div>
+    </div>
+  </section>
+</MarketingLayout>
+
+<script>
+  const search = document.getElementById('tool-search') as HTMLInputElement | null;
+  const cards = Array.from(document.querySelectorAll<HTMLElement>('.tool-card'));
+  const groups = Array.from(document.querySelectorAll<HTMLElement>('.tool-group'));
+  const count = document.getElementById('tool-count');
+  const empty = document.getElementById('no-tools');
+  let group = 'all';
+  const algos = new Set<string>();
+
+  function apply() {
+    const q = (search?.value ?? '').trim().toLowerCase();
+    let shown = 0;
+    for (const g of groups) {
+      let inGroup = 0;
+      const groupOk = group === 'all' || g.dataset.group === group;
+      for (const card of Array.from(g.querySelectorAll<HTMLElement>('.tool-card'))) {
+        const cardAlgos = (card.dataset.algos ?? '').split('|');
+        const ok =
+          groupOk &&
+          (!q || q.split(/\s+/).every((w) => (card.dataset.search ?? '').includes(w))) &&
+          [...algos].every((a) => cardAlgos.includes(a));
+        card.classList.toggle('hidden', !ok);
+        if (ok) inGroup++;
+      }
+      g.classList.toggle('hidden', inGroup === 0);
+      shown += inGroup;
+    }
+    if (count) count.textContent = `${shown} of ${cards.length} tools`;
+    empty?.classList.toggle('hidden', shown > 0);
+    const params = new URLSearchParams();
+    if (q) params.set('q', q);
+    if (group !== 'all') params.set('group', group);
+    if (algos.size) params.set('uses', [...algos].join(','));
+    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+  }
+
+  function setGroup(id: string) {
+    group = id;
+    document.querySelectorAll<HTMLElement>('.group-filter').forEach((b) => {
+      const on = b.dataset.group === id;
+      b.classList.toggle('border-electric/30', on);
+      b.classList.toggle('bg-electric/10', on);
+      b.classList.toggle('text-electric', on);
+      b.classList.toggle('border-white/10', !on);
+      b.classList.toggle('bg-white/5', !on);
+      b.classList.toggle('text-gray-400', !on);
+    });
+  }
+
+  function setAlgo(button: HTMLElement, on: boolean) {
+    const a = button.dataset.algo!;
+    if (on) algos.add(a);
+    else algos.delete(a);
+    button.classList.toggle('border-electric/30', on);
+    button.classList.toggle('bg-electric/10', on);
+    button.classList.toggle('text-electric', on);
+  }
+
+  document.querySelectorAll<HTMLElement>('.group-filter').forEach((b) =>
+    b.addEventListener('click', () => {
+      setGroup(b.dataset.group!);
+      apply();
+    }),
+  );
+  document.querySelectorAll<HTMLElement>('.algo-filter').forEach((b) =>
+    b.addEventListener('click', () => {
+      setAlgo(b, !algos.has(b.dataset.algo!));
+      apply();
+    }),
+  );
+  search?.addEventListener('input', apply);
+  document.getElementById('reset-filters')?.addEventListener('click', () => {
+    if (search) search.value = '';
+    setGroup('all');
+    document.querySelectorAll<HTMLElement>('.algo-filter').forEach((b) => setAlgo(b, false));
+    apply();
+  });
+
+  document.querySelectorAll<HTMLElement>('.copy-install').forEach((b) =>
+    b.addEventListener('click', async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      await navigator.clipboard.writeText(b.dataset.copy ?? '');
+      const label = b.querySelector('span:last-child');
+      const orig = label?.textContent;
+      if (label) label.textContent = 'Copied!';
+      setTimeout(() => label && orig && (label.textContent = orig), 1400);
+    }),
+  );
+
+  // Restore filters from the URL
+  const params = new URLSearchParams(location.search);
+  if (search && params.get('q')) search.value = params.get('q')!;
+  if (params.get('group')) setGroup(params.get('group')!);
+  for (const a of (params.get('uses') ?? '').split(',').filter(Boolean)) {
+    const b = document.querySelector<HTMLElement>(`.algo-filter[data-algo="${CSS.escape(a)}"]`);
+    if (b) setAlgo(b, true);
+  }
+  apply();
+</script>
