@@ -228,8 +228,16 @@ const CATEGORIES_PER_RUN = 6;
 /** New models inserted per run. Each costs 1 HF request + 3 D1 queries and
  *  writes ~80 rows (model, version, ~30 files, indexes, log entry). */
 const MAX_NEW_MODELS_PER_RUN = 8;
-/** New datasets inserted per run. */
-const MAX_NEW_DATASETS_PER_RUN = 3;
+/** New datasets inserted per run. Each costs 3 D1 queries (insert batch +
+ *  log entry) and no HF request: the list response has what we store. */
+const MAX_NEW_DATASETS_PER_RUN = 40;
+/** Dataset categories fetched per run (one HF request each). */
+const DATASET_CATEGORIES_PER_RUN = 6;
+/** How deep into each dataset category's top-by-downloads list we look. */
+const DATASET_CATEGORY_DEPTH = 150;
+/** Hard ceiling on stored HF datasets. A dataset is one model row, one
+ *  version, one signature and one log entry (~3 KB), so 25,000 is ~75 MB. */
+export const DEFAULT_MAX_HF_DATASETS = 25000;
 /** Hard ceiling on stored HF models. ~12 KB each incl. file rows, so 5,000
  *  models is ~60 MB, well under the 500 MB Free limit. Raise with care:
  *  unindexed searches (LIKE '%q%') read every row. */
@@ -380,25 +388,79 @@ export async function syncHuggingFaceModels(
 
 // ---- Dataset Sync ----
 
-const HF_DATASET_CATEGORIES: { filter: string; limit: number }[] = [
-  { filter: 'language:en', limit: 30 },
-  { filter: 'task_categories:text-generation', limit: 20 },
-  { filter: 'task_categories:question-answering', limit: 15 },
-  { filter: 'task_categories:text-classification', limit: 15 },
-  { filter: 'task_categories:image-classification', limit: 15 },
-  { filter: 'size_categories:1M<n<10M', limit: 15 },
-  { filter: 'size_categories:10M<n<100M', limit: 10 },
+// Each run fetches DATASET_CATEGORIES_PER_RUN of these (rotating by hour)
+// and inserts the most-downloaded datasets it doesn't have yet.
+const HF_DATASET_CATEGORIES: string[] = [
+  // tasks
+  'task_categories:text-generation',
+  'task_categories:question-answering',
+  'task_categories:text-classification',
+  'task_categories:token-classification',
+  'task_categories:summarization',
+  'task_categories:translation',
+  'task_categories:fill-mask',
+  'task_categories:sentence-similarity',
+  'task_categories:feature-extraction',
+  'task_categories:text-retrieval',
+  'task_categories:zero-shot-classification',
+  'task_categories:table-question-answering',
+  'task_categories:image-classification',
+  'task_categories:object-detection',
+  'task_categories:image-segmentation',
+  'task_categories:image-to-text',
+  'task_categories:text-to-image',
+  'task_categories:visual-question-answering',
+  'task_categories:document-question-answering',
+  'task_categories:depth-estimation',
+  'task_categories:video-classification',
+  'task_categories:automatic-speech-recognition',
+  'task_categories:audio-classification',
+  'task_categories:text-to-speech',
+  'task_categories:tabular-classification',
+  'task_categories:tabular-regression',
+  'task_categories:time-series-forecasting',
+  'task_categories:reinforcement-learning',
+  'task_categories:robotics',
+  // modalities
+  'modality:image',
+  'modality:audio',
+  'modality:video',
+  'modality:tabular',
+  'modality:timeseries',
+  'modality:3d',
+  'modality:geospatial',
+  // languages
+  'language:en',
+  'language:zh',
+  'language:fr',
+  'language:de',
+  'language:es',
+  'language:ja',
+  'language:ko',
+  'language:ru',
+  'language:ar',
+  'language:hi',
+  'language:pt',
+  'multilinguality:multilingual',
+  // sizes
+  'size_categories:1K<n<10K',
+  'size_categories:10K<n<100K',
+  'size_categories:100K<n<1M',
+  'size_categories:1M<n<10M',
+  'size_categories:10M<n<100M',
+  'size_categories:100M<n<1B',
 ];
 
-export async function syncHuggingFaceDatasets(db: D1Database): Promise<SyncResult> {
+export async function syncHuggingFaceDatasets(db: D1Database, opts: { maxDatasets?: number } = {}): Promise<SyncResult> {
   const result: SyncResult = { updated: 0, created: 0, errors: [] };
+  const maxDatasets = opts.maxDatasets ?? DEFAULT_MAX_HF_DATASETS;
   const seen = new Set<string>();
   const fetched: any[] = [];
 
-  for (const cat of rotate(HF_DATASET_CATEGORIES, 2)) {
-    const url = `https://huggingface.co/api/datasets?sort=downloads&direction=-1&limit=${cat.limit}&filter=${encodeURIComponent(cat.filter)}`;
-    for (const d of await fetchHfList<any>(url, cat.filter, result)) {
-      if (d.private || seen.has(d.id)) continue;
+  for (const filter of rotate(HF_DATASET_CATEGORIES, DATASET_CATEGORIES_PER_RUN)) {
+    const url = `https://huggingface.co/api/datasets?sort=downloads&direction=-1&limit=${DATASET_CATEGORY_DEPTH}&filter=${encodeURIComponent(filter)}`;
+    for (const d of await fetchHfList<any>(url, filter, result)) {
+      if (d.private || d.disabled || seen.has(d.id)) continue;
       seen.add(d.id);
       fetched.push(d);
     }
@@ -416,7 +478,14 @@ export async function syncHuggingFaceDatasets(db: D1Database): Promise<SyncResul
     result.errors.push(`Dataset stats update failed: ${err.message}`);
   }
 
-  const newOnes = fetched.filter((d) => !existing.has(d.id)).slice(0, MAX_NEW_DATASETS_PER_RUN);
+  const storedRow = await db
+    .prepare(`SELECT COUNT(*) AS n FROM models WHERE category = 'dataset'`)
+    .first<{ n: number }>();
+  const room = Math.max(0, maxDatasets - (storedRow?.n ?? 0));
+  const newOnes = fetched
+    .filter((d) => !existing.has(d.id))
+    .sort((a, b) => (b.downloads || 0) - (a.downloads || 0))
+    .slice(0, Math.min(MAX_NEW_DATASETS_PER_RUN, room));
   const signer = newOnes.length > 0 ? await getPlatformSigner(db) : null;
   if (newOnes.length > 0 && !signer) result.errors.push('PQC signer unavailable: new datasets stored unsigned');
   for (const ds of newOnes) {
@@ -443,7 +512,7 @@ async function insertDataset(
   const datasetName = nameParts.join('/') || repoId;
   const description = hfDs.description || hfDs.cardData?.description || null;
   const tags = processHfTags(hfDs.tags || [], null);
-  const license = licenseText(hfDs.cardData?.license) ?? licenseText(hfDs.license);
+  const license = licenseText(hfDs.cardData?.license) ?? licenseText(hfDs.license) ?? licenseFromTags(hfDs.tags);
 
   const manifestHash = await sha256(`dataset:${repoId}|${new Date().toISOString()}`);
   const sig = signer ? signer.signModel(slug, 'v1.0.0', []) : null;
@@ -511,6 +580,12 @@ export function licenseText(value: unknown): string | null {
     .map((v) => String(v).trim())
     .filter(Boolean);
   return parts.length ? parts.join(', ') : null;
+}
+
+/** The license from HF's `license:<id>` tags (list responses carry no card data). */
+export function licenseFromTags(tags: unknown): string | null {
+  if (!Array.isArray(tags)) return null;
+  return licenseText(tags.filter((t) => typeof t === 'string' && t.startsWith('license:')).map((t: string) => t.slice(8)));
 }
 
 /** Same scoring the registry has always used for synced models. */
