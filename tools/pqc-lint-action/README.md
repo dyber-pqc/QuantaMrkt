@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dyber-pqc/pqc-lint-action@v1
+      - uses: dyber-pqc/QuantaMrkt/tools/pqc-lint-action@main
         with:
           path: '.'
           fail-on: 'high'
