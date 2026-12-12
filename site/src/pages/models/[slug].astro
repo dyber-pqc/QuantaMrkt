@@ -6,6 +6,10 @@ const { slug } = Astro.params;
 const db = (Astro.locals as any).runtime?.env?.DB;
 const model = db ? await getModelBySlug(db, slug!) : null;
 if (!model) return Astro.redirect('/models');
+// Tools have their own pages (README, API, install); ?view=registry keeps this one
+if (model.category === 'tool' && Astro.url.searchParams.get('view') !== 'registry') {
+  return Astro.redirect(`/tools/${model.slug}`, 301);
+}
 
 // Independent file verification (downloaded, hashed and scanned by QuantaMrkt)
 const latestVersionId = model.versions?.[0]?.id;
@@ -1091,22 +1095,22 @@ quantumshield verify {model.author}/{model.name}</pre>
   });
 
   // Watch / Unwatch button
-  const watchBtn = document.getElementById('watch-btn') as HTMLButtonElement | null;
+  const watchBtn = document.getElementById('watch-btn');
   const watchIcon = document.getElementById('watch-icon');
   const watchLabel = document.getElementById('watch-label');
 
-  function applyWatchState(watched: boolean) {
+  function applyWatchState(watched) {
     if (!watchBtn || !watchLabel || !watchIcon) return;
     if (watched) {
       watchBtn.classList.remove('border-white/10', 'bg-white/5', 'text-gray-400');
       watchBtn.classList.add('border-yellow-500/30', 'bg-yellow-500/10', 'text-yellow-400');
-      (watchIcon as any).setAttribute('fill', 'currentColor');
+      watchIcon.setAttribute('fill', 'currentColor');
       watchLabel.textContent = 'Watching';
       watchBtn.title = 'Remove from watchlist';
     } else {
       watchBtn.classList.add('border-white/10', 'bg-white/5', 'text-gray-400');
       watchBtn.classList.remove('border-yellow-500/30', 'bg-yellow-500/10', 'text-yellow-400');
-      (watchIcon as any).setAttribute('fill', 'none');
+      watchIcon.setAttribute('fill', 'none');
       watchLabel.textContent = 'Watch';
       watchBtn.title = 'Add to watchlist';
     }
@@ -1119,7 +1123,7 @@ quantumshield verify {model.author}/{model.name}</pre>
     // Init: check watch state
     fetch(`/api/watchlist/check?slug=${encodeURIComponent(wSlug)}&kind=${wKind}`)
       .then((r) => r.json())
-      .then((d: any) => {
+      .then((d) => {
         if (d.authenticated === false) {
           watchBtn.title = 'Sign in to watch';
         } else {

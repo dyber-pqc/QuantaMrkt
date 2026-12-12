@@ -9,6 +9,7 @@ export const SITE = {
 
 export const NAV_ITEMS = [
   { label: 'Models', href: '/models' },
+  { label: 'Tools', href: '/tools' },
   { label: 'Agents', href: '/agents' },
   { label: 'Scan', href: '/scan' },
   { label: 'Compliance', href: '/compliance' },

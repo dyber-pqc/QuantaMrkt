@@ -9,6 +9,8 @@ const q = (Astro.url.searchParams.get('q') || '').slice(0, 100);
 const sort = Astro.url.searchParams.get('sort') || 'downloads';
 const risk = Astro.url.searchParams.get('risk') || '';
 const category = Astro.url.searchParams.get('category') || '';
+// Tools have their own section
+if (category === 'tool') return Astro.redirect(`/tools${q ? `?q=${encodeURIComponent(q)}` : ''}`, 301);
 
 const page = parseInt(Astro.url.searchParams.get('page') || '1', 10);
 const offset = (page - 1) * 20;
@@ -217,7 +219,7 @@ function buildUrl(params: Record<string, string>): string {
           const badge = riskBadgeClass(riskLevel);
           const cat = model.category || 'model';
           return (
-            <a href={`/models/${model.slug}`} class="flex items-start gap-4 px-5 py-4 hover:bg-white/[0.02] transition-colors group">
+            <a href={`/${model.category === 'tool' ? 'tools' : 'models'}/${model.slug}`} class="flex items-start gap-4 px-5 py-4 hover:bg-white/[0.02] transition-colors group">
               {/* Category-specific icon */}
               {cat === 'dataset' ? (
                 <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/10 text-purple-400 flex-shrink-0 mt-0.5">

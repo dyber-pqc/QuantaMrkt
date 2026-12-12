@@ -4,9 +4,11 @@
   "version": "0.1.0",
   "scripts": {
     "dev": "astro dev",
+    "prebuild": "node scripts/build-tools-catalog.mjs",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "tools-catalog": "node scripts/build-tools-catalog.mjs"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.8",
@@ -21,6 +23,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260317.1",
     "@types/node": "^22.0.0",
+    "marked": "^15.0.12",
     "typescript": "^5.9.3"
   }
 }

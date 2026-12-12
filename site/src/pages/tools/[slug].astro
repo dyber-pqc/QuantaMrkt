@@ -1,0 +1,696 @@
+---
+import MarketingLayout from '../../layouts/MarketingLayout.astro';
+import { getModelBySlug } from '../../lib/db';
+import {
+  CATALOG_TOOLS,
+  actionWorkflow,
+  catalogTool,
+  githubBlobUrl,
+  githubRawUrl,
+  installSnippets,
+  toolAlgorithms,
+  toolDirFromSourceUrl,
+  toolGroup,
+  type CatalogTool,
+} from '../../lib/tools';
+
+const { slug } = Astro.params;
+const db = (Astro.locals as any).runtime?.env?.DB as D1Database | undefined;
+
+let model: any = db ? await getModelBySlug(db, slug!) : null;
+if (model && model.category !== 'tool') return Astro.redirect(`/models/${model.slug}`, 301);
+
+let tool: CatalogTool | undefined = catalogTool(toolDirFromSourceUrl(model?.source_url));
+if (!model) {
+  // /tools/<repo dir>: go to the registry slug when there is one
+  tool = catalogTool(slug);
+  if (!tool) return Astro.redirect('/tools');
+  if (db) {
+    const row = await db
+      .prepare(`SELECT slug FROM models WHERE category = 'tool' AND source_url LIKE ?`)
+      .bind(`%/tools/${tool.dir}`)
+      .first<{ slug: string }>();
+    if (row) return Astro.redirect(`/tools/${row.slug}`, 301);
+  }
+}
+if (!tool) {
+  // a registry tool with no source in the catalog: the generic page has its data
+  return Astro.redirect(`/models/${model.slug}?view=registry`);
+}
+
+const group = toolGroup(tool.dir);
+const algos = toolAlgorithms(tool);
+const install = installSnippets(tool);
+const workflow = actionWorkflow(tool);
+const related = (group ? group.dirs : [])
+  .filter((d) => d !== tool!.dir)
+  .map((d) => CATALOG_TOOLS.find((t) => t.dir === d))
+  .filter(Boolean) as CatalogTool[];
+
+// Registry data: the latest version's signed file list and its signatures
+const latestVersion = model?.versions?.[0] ?? null;
+const signedFiles: { filename: string; hash: string; size: number }[] = (model?.files ?? [])
+  .filter((f: any) => f.version_id === latestVersion?.id)
+  .map((f: any) => ({ filename: f.filename, hash: f.sha3_256_hash, size: f.size }))
+  .sort((a: any, b: any) => a.filename.localeCompare(b.filename));
+const signedNames = new Set(signedFiles.map((f) => f.filename));
+const unsignedFiles = tool.files.filter((f) => !signedNames.has(f));
+const signatures: any[] = (model?.signatures ?? []).slice().sort((a: any, b: any) => (b.signed_at ?? '').localeCompare(a.signed_at ?? ''));
+const activeSig = signatures.find((s) => s.attestation_type === 'pqc_registry') ?? null;
+const totalSize = signedFiles.reduce((n, f) => n + (f.size || 0), 0);
+
+const classes = tool.api.filter((a) => a.kind === 'class' || a.kind === 'enum');
+const functions = tool.api.filter((a) => a.kind === 'function');
+const errors = tool.api.filter((a) => a.kind === 'exception');
+const others = tool.api.filter((a) => a.kind === 'constant' || a.kind === 'export');
+const pythonVersions = tool.classifiers
+  .map((c) => c.match(/^Programming Language :: Python :: (3\.\d+)$/)?.[1])
+  .filter(Boolean) as string[];
+
+function formatSize(bytes: number): string {
+  if (bytes >= 1_000_000) return (bytes / 1_000_000).toFixed(1) + ' MB';
+  if (bytes >= 1_000) return (bytes / 1_000).toFixed(1) + ' KB';
+  return bytes + ' B';
+}
+
+function sigLabel(type: string | null): { label: string; cls: string } {
+  switch (type) {
+    case 'pqc_registry': return { label: 'Active registry signature', cls: 'text-quantum bg-quantum/10 border-quantum/20' };
+    case 'pqc_registry_retired': return { label: 'Retired key, superseded', cls: 'text-gray-400 bg-white/5 border-white/10' };
+    case 'pqc_registry_superseded': return { label: 'Superseded', cls: 'text-gray-400 bg-white/5 border-white/10' };
+    case 'legacy_unpublished_key': return { label: 'Legacy, key never published', cls: 'text-gray-500 bg-white/5 border-white/10' };
+    default: return { label: type || 'Signature', cls: 'text-gray-400 bg-white/5 border-white/10' };
+  }
+}
+
+const exampleId = (p: string) => 'ex-' + p.replace(/[^\w]+/g, '-');
+const title = `${tool.package}: ${model?.name ?? tool.description}`;
+const filesJson = JSON.stringify({
+  dir: tool.dir,
+  files: signedFiles.map((f) => ({ name: f.filename, hash: f.hash, raw: githubRawUrl(tool!.dir, f.filename) })),
+  extra: unsignedFiles,
+}).replace(/</g, '\\u003c');
+---
+
+<MarketingLayout
+  title={`${title} · PQC Tools`}
+  description={tool.description}
+  canonical={`https://quantamrkt.com/tools/${model?.slug ?? tool.dir}`}
+>
+  <!-- Header -->
+  <section class="border-b border-white/5 bg-navy-800/30">
+    <div class="mx-auto max-w-7xl px-6 pt-10 pb-8">
+      <nav class="mb-5 text-xs text-gray-500" aria-label="Breadcrumb">
+        <a href="/tools" class="hover:text-gray-300">Tools</a>
+        {group && (
+          <>
+            <span class="mx-1.5 text-gray-700">/</span>
+            <a href={`/tools?group=${group.id}`} class="hover:text-gray-300">{group.label}</a>
+          </>
+        )}
+        <span class="mx-1.5 text-gray-700">/</span>
+        <span class="text-gray-300">{tool.package}</span>
+      </nav>
+
+      <div class="grid gap-8 lg:grid-cols-[1fr_24rem]">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400">
+              <svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.42 15.17L17.25 21A2.652 2.652 0 0021 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 11-3.586-3.586l6.837-5.63m5.108-.233c.55-.164 1.163-.188 1.743-.14a4.5 4.5 0 004.486-6.336l-3.276 3.277a3.004 3.004 0 01-2.25-2.25l3.276-3.276a4.5 4.5 0 00-6.336 4.486c.091 1.076-.071 2.264-.904 2.95l-.102.085m-1.745 1.437L5.909 7.5H4.5L2.25 3.75l1.5-1.5L7.5 4.5v1.409l4.26 4.26" /></svg>
+            </div>
+            <h1 class="font-mono text-2xl font-bold text-white md:text-3xl">{tool.package}</h1>
+            <span class="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-xs text-gray-300">v{tool.version}</span>
+            {activeSig && (
+              <a href="#signatures" data-tab-link="signatures" class="inline-flex items-center gap-1 rounded-md border border-quantum/20 bg-quantum/10 px-2 py-0.5 text-xs font-medium text-quantum hover:bg-quantum/15">
+                <svg class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.352.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>
+                Signed with {activeSig.algorithm}
+              </a>
+            )}
+          </div>
+          {model?.name && <p class="mt-3 text-lg font-medium text-gray-200">{model.name}</p>}
+          <p class="mt-2 max-w-3xl text-gray-400">{tool.description}</p>
+
+          <div class="mt-5 flex flex-wrap gap-1.5">
+            {algos.map((a) => (
+              <span class:list={['rounded px-2 py-0.5 font-mono text-[11px]', a.pqc ? 'bg-electric/10 text-electric' : 'bg-white/5 text-gray-400']}>{a.label}</span>
+            ))}
+            {tool.scripts.map((s) => <span class="rounded bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] text-amber-400">CLI: {s.name}</span>)}
+            {tool.action && <span class="rounded bg-purple-500/10 px-2 py-0.5 font-mono text-[11px] text-purple-300">GitHub Action</span>}
+          </div>
+
+          <dl class="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-white/5 bg-white/5 sm:grid-cols-5">
+            <div class="bg-navy-800 px-4 py-3"><dt class="text-[10px] uppercase tracking-wider text-gray-500">Tests</dt><dd class="mt-0.5 whitespace-nowrap font-mono text-base text-quantum">{tool.stats.test_count}</dd></div>
+            <div class="bg-navy-800 px-4 py-3"><dt class="text-[10px] uppercase tracking-wider text-gray-500">Python lines</dt><dd class="mt-0.5 whitespace-nowrap font-mono text-base text-white">{tool.stats.source_lines.toLocaleString()}</dd></div>
+            <div class="bg-navy-800 px-4 py-3"><dt class="text-[10px] uppercase tracking-wider text-gray-500">Public API</dt><dd class="mt-0.5 whitespace-nowrap font-mono text-base text-white">{tool.api.length}</dd></div>
+            <div class="bg-navy-800 px-4 py-3"><dt class="text-[10px] uppercase tracking-wider text-gray-500">License</dt><dd class="mt-0.5 whitespace-nowrap font-mono text-base text-white">{tool.license}</dd></div>
+            <div class="bg-navy-800 px-4 py-3"><dt class="text-[10px] uppercase tracking-wider text-gray-500">Python</dt><dd class="mt-0.5 whitespace-nowrap font-mono text-base text-white">{tool.requires_python.replace('>=', '≥ ')}</dd></div>
+          </dl>
+        </div>
+
+        <!-- Install -->
+        <aside class="rounded-xl border border-white/10 bg-navy-800 p-4 self-start">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Install</h2>
+            <div class="flex gap-2 text-xs">
+              <a href={tool.pypi_url} target="_blank" rel="noopener" class="text-gray-400 hover:text-white">PyPI ↗</a>
+              <a href={tool.github_url} target="_blank" rel="noopener" class="text-gray-400 hover:text-white">GitHub ↗</a>
+            </div>
+          </div>
+          <div class="mb-2 flex flex-wrap gap-1" role="tablist">
+            {install.map((s, i) => (
+              <button type="button" role="tab" data-install={i} class:list={['install-tab rounded-md px-2 py-1 text-[11px] font-medium', i === 0 ? 'bg-electric/15 text-electric' : 'text-gray-500 hover:text-gray-300']}>{s.label}</button>
+            ))}
+          </div>
+          {install.map((s, i) => (
+            <div class:list={['install-panel relative', i !== 0 && 'hidden']} data-install-panel={i}>
+              <pre class="overflow-x-auto rounded-lg bg-navy-900 p-3 pr-14 font-mono text-[12px] leading-relaxed text-gray-200"><code>{s.code}</code></pre>
+              <button type="button" class="copy-btn absolute right-2 top-2 rounded bg-white/5 px-2 py-0.5 text-[10px] text-gray-400 hover:text-white" data-copy={s.code}>Copy</button>
+            </div>
+          ))}
+          <p class="mt-3 text-[11px] leading-relaxed text-gray-500">
+            Imports as <code class="text-gray-300">{tool.module}</code>. Depends on
+            {tool.dependencies.map((d, i) => <> <code class="text-gray-300">{d}</code>{i < tool!.dependencies.length - 1 ? ',' : '.'}</>)}
+          </p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tabs -->
+  <div class="sticky top-[73px] z-30 border-b border-white/5 bg-navy-900/90 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl gap-1 overflow-x-auto px-6" role="tablist">
+      {[
+        ['overview', 'Overview'],
+        ['examples', `Examples (${tool.examples.length})`],
+        ['api', `API (${tool.api.length})`],
+        ...(tool.action ? [['action', 'GitHub Action']] : []),
+        ['files', `Files (${signedFiles.length || tool.files.length})`],
+        ['signatures', `Signatures (${signatures.length})`],
+      ].map(([id, label], i) => (
+        <button type="button" role="tab" data-tab={id} class:list={['tab-btn whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors', i === 0 ? 'border-electric text-electric' : 'border-transparent text-gray-500 hover:text-gray-300']}>{label}</button>
+      ))}
+    </div>
+  </div>
+
+  <div class="mx-auto max-w-7xl px-6 py-10">
+    <!-- Overview -->
+    <section id="tab-overview" class="tab-panel grid gap-10 lg:grid-cols-[1fr_16rem]">
+      <article class="readme min-w-0" set:html={tool.readme_html} />
+      <aside class="space-y-8 text-sm lg:sticky lg:top-[140px] lg:max-h-[calc(100vh-160px)] lg:self-start lg:overflow-y-auto">
+        {tool.readme_toc.length > 0 && (
+          <div>
+            <h3 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">On this page</h3>
+            <ul class="space-y-1 border-l border-white/5">
+              {tool.readme_toc.filter((h) => h.depth <= 3).map((h) => (
+                <li><a href={`#${h.id}`} class:list={['block border-l border-transparent -ml-px py-0.5 text-gray-400 hover:border-electric hover:text-white', h.depth === 3 ? 'pl-6 text-[12px]' : 'pl-3 text-[13px]']}>{h.text}</a></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {Object.keys(tool.extras).length > 0 && (
+          <div>
+            <h3 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Optional extras</h3>
+            <ul class="space-y-1.5">
+              {Object.entries(tool.extras).map(([name, deps]) => (
+                <li><code class="text-electric">[{name}]</code> <span class="text-[12px] text-gray-500">{deps.join(', ')}</span></li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {tool.scripts.length > 0 && (
+          <div>
+            <h3 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Command line</h3>
+            <ul class="space-y-1">
+              {tool.scripts.map((s) => <li><code class="text-amber-400">{s.name}</code> <span class="text-[12px] text-gray-500">→ {s.target}</span></li>)}
+            </ul>
+          </div>
+        )}
+        {pythonVersions.length > 0 && (
+          <div>
+            <h3 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Tested on</h3>
+            <p class="text-gray-400">Python {pythonVersions.join(', ')}</p>
+          </div>
+        )}
+        {tool.keywords.length > 0 && (
+          <div>
+            <h3 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Keywords</h3>
+            <div class="flex flex-wrap gap-1.5">
+              {tool.keywords.map((k) => <a href={`/tools?q=${encodeURIComponent(k)}`} class="rounded bg-white/5 px-1.5 py-0.5 text-[11px] text-gray-400 hover:text-white">{k}</a>)}
+            </div>
+          </div>
+        )}
+        {related.length > 0 && (
+          <div>
+            <h3 class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500">Related tools</h3>
+            <ul class="space-y-2">
+              {related.map((r) => (
+                <li>
+                  <a href={`/tools/${r.dir}`} class="block rounded-lg border border-white/5 bg-navy-800 px-3 py-2 hover:border-electric/25">
+                    <span class="block font-mono text-[12px] text-white">{r.package}</span>
+                    <span class="line-clamp-2 text-[11px] text-gray-500">{r.description}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </aside>
+    </section>
+
+    <!-- Examples -->
+    <section id="tab-examples" class="tab-panel hidden">
+      <div class="grid gap-8 lg:grid-cols-[14rem_1fr]">
+        <nav class="space-y-1 lg:sticky lg:top-[140px] lg:self-start">
+          {tool.examples.map((ex) => (
+            <a href={`#${exampleId(ex.path)}`} class="block rounded-md px-3 py-2 text-[13px] text-gray-400 hover:bg-white/5 hover:text-white">
+              <span class="block font-mono text-[12px] text-gray-300">{ex.path.replace(/^examples\//, '')}</span>
+            </a>
+          ))}
+        </nav>
+        <div class="min-w-0 space-y-10">
+          {tool.examples.map((ex) => (
+            <div id={exampleId(ex.path)} class="scroll-mt-36">
+              <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 class="text-base font-semibold text-white">{ex.title}</h3>
+                <a href={githubBlobUrl(tool!.dir, ex.path)} target="_blank" rel="noopener" class="font-mono text-[11px] text-gray-500 hover:text-electric">{ex.path} ↗</a>
+              </div>
+              {ex.description && <p class="mb-3 max-w-3xl text-sm text-gray-400">{ex.description}</p>}
+              <div class="code-block">
+                <div class="code-head"><span>{ex.path.split('.').pop()}</span><button type="button" class="copy-code">Copy</button></div>
+                <pre><code>{ex.code}</code></pre>
+              </div>
+            </div>
+          ))}
+          <p class="text-sm text-gray-500">
+            Run an example from a source checkout: <code class="text-gray-300">python {tool.examples[0]?.path ?? 'examples/...'}</code>
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- API -->
+    <section id="tab-api" class="tab-panel hidden">
+      <p class="mb-6 max-w-3xl text-sm text-gray-400">
+        Everything exported from <code class="text-gray-200">{tool.module}</code> (its <code class="text-gray-200">__all__</code>), read from the source.
+        Import with <code class="text-gray-200">from {tool.module} import {tool.api[0]?.name ?? '...'}</code>.
+      </p>
+      <div class="grid gap-10 lg:grid-cols-[14rem_1fr]">
+        <nav class="space-y-4 text-[13px] lg:sticky lg:top-[140px] lg:max-h-[calc(100vh-160px)] lg:self-start lg:overflow-y-auto">
+          {[['Classes', classes], ['Functions', functions], ['Exceptions', errors], ['Other', others]].filter(([, list]) => (list as any[]).length).map(([label, list]) => (
+            <div>
+              <h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{label}</h3>
+              <ul>
+                {(list as any[]).map((a) => <li><a href={`#api-${a.name}`} class="block py-0.5 font-mono text-[12px] text-gray-400 hover:text-white">{a.name}</a></li>)}
+              </ul>
+            </div>
+          ))}
+        </nav>
+        <div class="min-w-0 space-y-6">
+          {[...classes, ...functions].map((a) => (
+            <div id={`api-${a.name}`} class="scroll-mt-36 rounded-xl border border-white/5 bg-navy-800 p-5">
+              <div class="flex flex-wrap items-baseline gap-2">
+                <span class:list={['rounded px-1.5 py-0.5 font-mono text-[10px] uppercase', a.kind === 'function' ? 'bg-quantum/10 text-quantum' : a.kind === 'enum' ? 'bg-purple-500/10 text-purple-300' : 'bg-electric/10 text-electric']}>{a.is_async ? 'async ' : ''}{a.kind}</span>
+                <h3 class="font-mono text-[15px] font-semibold text-white">{a.name}<span class="font-normal text-gray-500">{a.kind === 'function' ? a.signature : a.bases ? `(${a.bases})` : ''}</span></h3>
+                <span class="ml-auto font-mono text-[11px] text-gray-600">{a.module}</span>
+              </div>
+              {a.doc && <p class="mt-2 text-sm text-gray-400">{a.doc}</p>}
+              {a.methods && a.methods.length > 0 && (
+                <ul class="mt-4 divide-y divide-white/5 border-t border-white/5">
+                  {a.methods.map((m) => (
+                    <li class="py-2.5">
+                      <code class="block break-words font-mono text-[12.5px] text-gray-200">
+                        {m.decorator && <span class="text-purple-300">@{m.decorator} </span>}
+                        {m.is_async && <span class="text-quantum">async </span>}
+                        <span class="text-electric">{m.name === '__init__' ? a.name : m.name}</span><span class="text-gray-500">{m.signature}</span>
+                      </code>
+                      {m.doc && <p class="mt-1 text-[13px] text-gray-500">{m.doc}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+          {errors.length > 0 && (
+            <div class="rounded-xl border border-white/5 bg-navy-800 p-5">
+              <h3 class="mb-3 text-sm font-semibold text-white">Exceptions</h3>
+              <ul class="space-y-2">
+                {errors.map((e) => (
+                  <li id={`api-${e.name}`} class="scroll-mt-36">
+                    <code class="font-mono text-[12.5px] text-red-300">{e.name}</code>
+                    {e.bases && <span class="font-mono text-[12px] text-gray-600">({e.bases})</span>}
+                    {e.doc && <span class="ml-2 text-[13px] text-gray-500">{e.doc}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {others.length > 0 && (
+            <div class="rounded-xl border border-white/5 bg-navy-800 p-5">
+              <h3 class="mb-3 text-sm font-semibold text-white">Other exports</h3>
+              <ul class="flex flex-wrap gap-2">
+                {others.map((o) => <li id={`api-${o.name}`}><code class="font-mono text-[12px] text-gray-300">{o.name}</code> <span class="text-[11px] text-gray-600">{o.module}</span></li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+
+    <!-- GitHub Action -->
+    {tool.action && (
+      <section id="tab-action" class="tab-panel hidden space-y-8">
+        <div class="max-w-3xl">
+          <h2 class="text-lg font-semibold text-white">{tool.action.name}</h2>
+          <p class="mt-1 text-sm text-gray-400">{tool.action.description}</p>
+        </div>
+        {workflow && (
+          <div class="max-w-3xl">
+            <h3 class="mb-2 text-sm font-semibold text-white">Add it to a workflow</h3>
+            <p class="mb-3 text-sm text-gray-400">Save as <code class="text-gray-200">.github/workflows/pqc-lint.yml</code>. Findings show up as pull request annotations and, with SARIF upload, in the repository's code scanning alerts.</p>
+            <div class="code-block">
+              <div class="code-head"><span>yaml</span><button type="button" class="copy-code">Copy</button></div>
+              <pre><code>{workflow}</code></pre>
+            </div>
+          </div>
+        )}
+        <div>
+          <h3 class="mb-3 text-sm font-semibold text-white">Inputs</h3>
+          <div class="overflow-x-auto rounded-xl border border-white/5">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-navy-800 text-[11px] uppercase tracking-wider text-gray-500">
+                <tr><th class="px-4 py-2.5">Input</th><th class="px-4 py-2.5">Description</th><th class="px-4 py-2.5">Default</th></tr>
+              </thead>
+              <tbody class="divide-y divide-white/5">
+                {tool.action.inputs.map((i) => (
+                  <tr>
+                    <td class="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-electric">{i.name}{i.required && <span class="ml-1 text-red-400">*</span>}</td>
+                    <td class="px-4 py-2.5 text-gray-400">{i.description}</td>
+                    <td class="px-4 py-2.5 font-mono text-[11px] text-gray-500 break-all">{i.default || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <h3 class="mb-3 text-sm font-semibold text-white">Outputs</h3>
+          <div class="overflow-x-auto rounded-xl border border-white/5">
+            <table class="w-full text-left text-sm">
+              <tbody class="divide-y divide-white/5">
+                {tool.action.outputs.map((o) => (
+                  <tr><td class="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] text-quantum">{o.name}</td><td class="px-4 py-2.5 text-gray-400">{o.description}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <!-- Files -->
+    <section id="tab-files" class="tab-panel hidden">
+      <div class="mb-6 flex flex-col gap-4 rounded-xl border border-white/5 bg-navy-800 p-5 md:flex-row md:items-center md:justify-between">
+        <div class="max-w-2xl">
+          <h2 class="text-sm font-semibold text-white">Check these files against GitHub</h2>
+          <p class="mt-1 text-sm text-gray-400">
+            {signedFiles.length > 0
+              ? <>The registry signed this list of {signedFiles.length} files ({formatSize(totalSize)}) and their SHA3-256 hashes{latestVersion ? <> as version <code class="text-gray-200">{latestVersion.version}</code></> : ''}. Your browser can download each file from GitHub, hash it and compare.</>
+              : <>This tool has no signed file list in the registry yet.</>}
+          </p>
+        </div>
+        {signedFiles.length > 0 && (
+          <button type="button" id="verify-files" class="btn-primary flex-shrink-0 text-sm">Verify {signedFiles.length} files</button>
+        )}
+      </div>
+      <p id="verify-summary" class="mb-4 hidden rounded-lg border px-4 py-3 text-sm"></p>
+      <div class="overflow-x-auto rounded-xl border border-white/5">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-navy-800 text-[11px] uppercase tracking-wider text-gray-500">
+            <tr><th class="px-4 py-2.5">File</th><th class="px-4 py-2.5 text-right">Size</th><th class="px-4 py-2.5">SHA3-256 (signed)</th><th class="px-4 py-2.5">GitHub</th></tr>
+          </thead>
+          <tbody class="divide-y divide-white/5">
+            {signedFiles.map((f) => (
+              <tr data-file={f.filename}>
+                <td class="px-4 py-2 font-mono text-[12px]"><a href={githubBlobUrl(tool!.dir, f.filename)} target="_blank" rel="noopener" class="text-gray-200 hover:text-electric">{f.filename}</a></td>
+                <td class="whitespace-nowrap px-4 py-2 text-right font-mono text-[11px] text-gray-500">{formatSize(f.size)}</td>
+                <td class="px-4 py-2 font-mono text-[11px] text-gray-500" title={f.hash}>{f.hash.slice(0, 16)}…{f.hash.slice(-8)}</td>
+                <td class="file-status whitespace-nowrap px-4 py-2 text-[11px] text-gray-600">not checked</td>
+              </tr>
+            ))}
+            {unsignedFiles.map((f) => (
+              <tr>
+                <td class="px-4 py-2 font-mono text-[12px]"><a href={githubBlobUrl(tool!.dir, f)} target="_blank" rel="noopener" class="text-gray-400 hover:text-electric">{f}</a></td>
+                <td class="px-4 py-2"></td>
+                <td class="px-4 py-2 text-[11px] text-yellow-500/80">In the repository, not in the signed list</td>
+                <td class="px-4 py-2"></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <script type="application/json" id="tool-files" set:html={filesJson} />
+    </section>
+
+    <!-- Signatures -->
+    <section id="tab-signatures" class="tab-panel hidden space-y-6">
+      {activeSig ? (
+        <div class="rounded-xl border border-quantum/20 bg-quantum/5 p-5">
+          <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+            <div class="min-w-0">
+              <h2 class="text-sm font-semibold text-quantum">Signed by the QuantaMrkt registry with {activeSig.algorithm}</h2>
+              <p class="mt-1 max-w-2xl text-sm text-gray-400">
+                The signature covers the tool's slug, version and the file list with every file's SHA3-256 hash.
+                Anyone can check it with the registry's <a href="/pqc-key" class="text-electric hover:underline">published public key</a>.
+              </p>
+              <dl class="mt-4 grid gap-x-6 gap-y-2 text-[12px] sm:grid-cols-[auto_1fr]">
+                <dt class="text-gray-500">Signer</dt><dd class="break-all font-mono text-gray-300">{activeSig.signer_did}</dd>
+                <dt class="text-gray-500">Signed</dt><dd class="font-mono text-gray-300">{activeSig.signed_at}</dd>
+                {activeSig.message_hash && <><dt class="text-gray-500">Message hash</dt><dd class="break-all font-mono text-gray-300">{activeSig.message_hash}</dd></>}
+                {activeSig.signature_hex && <><dt class="text-gray-500">Signature</dt><dd class="font-mono text-gray-300">{(activeSig.signature_hex.length / 2).toLocaleString()} bytes, {activeSig.signature_hex.slice(0, 24)}…</dd></>}
+              </dl>
+            </div>
+            <button type="button" id="verify-sig" data-slug={model?.slug} class="btn-secondary flex-shrink-0 text-sm">Verify signature</button>
+          </div>
+          <p id="verify-sig-result" class="mt-4 hidden rounded-lg border px-4 py-3 text-sm"></p>
+        </div>
+      ) : (
+        <p class="rounded-xl border border-white/5 bg-navy-800 p-5 text-sm text-gray-400">This tool has no active registry signature yet.</p>
+      )}
+      {signatures.length > 1 && (
+        <div>
+          <h3 class="mb-3 text-sm font-semibold text-white">Signature history</h3>
+          <ul class="divide-y divide-white/5 rounded-xl border border-white/5">
+            {signatures.map((s) => {
+              const l = sigLabel(s.attestation_type);
+              return (
+                <li class="flex flex-wrap items-center gap-3 px-4 py-3 text-[12px]">
+                  <span class:list={['rounded-md border px-2 py-0.5 text-[11px]', l.cls]}>{l.label}</span>
+                  <span class="font-mono text-gray-400">{s.algorithm}</span>
+                  <span class="font-mono text-gray-500">{s.signed_at}</span>
+                  {s.message_hash && <span class="ml-auto hidden font-mono text-gray-600 md:inline" title={s.message_hash}>{s.message_hash.slice(0, 20)}…</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {model && (
+        <p class="text-[12px] text-gray-500">
+          Registry entry: <a href={`/api/models/${model.slug}`} class="font-mono text-gray-400 hover:text-electric">/api/models/{model.slug}</a> ·
+          <a href="/transparency" class="text-gray-400 hover:text-electric"> transparency log</a>
+        </p>
+      )}
+    </section>
+  </div>
+</MarketingLayout>
+
+<style is:global>
+  .readme { color: rgb(209 213 219); font-size: 15px; line-height: 1.75; }
+  .readme > :first-child { margin-top: 0; }
+  .readme h2 { margin: 2.5rem 0 1rem; padding-bottom: .5rem; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 1.35rem; font-weight: 700; color: #fff; }
+  .readme h3 { margin: 2rem 0 .75rem; font-size: 1.1rem; font-weight: 600; color: #fff; }
+  .readme h4 { margin: 1.5rem 0 .5rem; font-size: 1rem; font-weight: 600; color: rgb(229 231 235); }
+  .readme h2, .readme h3, .readme h4 { position: relative; scroll-margin-top: 140px; }
+  .readme .anchor { position: absolute; left: -1.1em; color: rgb(75 85 99); opacity: 0; text-decoration: none; }
+  .readme h2:hover .anchor, .readme h3:hover .anchor, .readme h4:hover .anchor { opacity: 1; }
+  .readme p, .readme ul, .readme ol { margin: 0 0 1rem; }
+  .readme ul { list-style: disc; padding-left: 1.4rem; }
+  .readme ol { list-style: decimal; padding-left: 1.4rem; }
+  .readme li { margin: .25rem 0; }
+  .readme a { color: #00d4ff; }
+  .readme a:hover { text-decoration: underline; }
+  .readme strong { color: #fff; }
+  .readme blockquote { margin: 0 0 1rem; padding: .5rem 1rem; border-left: 3px solid rgba(0,212,255,.4); color: rgb(156 163 175); background: rgba(0,212,255,.04); }
+  .readme :not(pre) > code { padding: .1rem .35rem; border-radius: .3rem; background: rgba(255,255,255,.06); font-size: .85em; color: rgb(229 231 235); }
+  .readme hr { margin: 2rem 0; border-color: rgba(255,255,255,.06); }
+  .readme img { display: inline-block; max-width: 100%; }
+  .table-wrap { margin: 0 0 1.25rem; overflow-x: auto; border: 1px solid rgba(255,255,255,.06); border-radius: .75rem; }
+  .readme table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .readme th { background: #0f1629; color: rgb(156 163 175); font-weight: 600; text-align: left; }
+  .readme th, .readme td { padding: .55rem .9rem; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: top; }
+  .readme tr:last-child td { border-bottom: 0; }
+  .code-block { margin: 0 0 1.25rem; overflow: hidden; border: 1px solid rgba(255,255,255,.06); border-radius: .75rem; background: #070b16; }
+  .code-head { display: flex; align-items: center; justify-content: space-between; padding: .35rem .75rem; border-bottom: 1px solid rgba(255,255,255,.05); font-family: ui-monospace, monospace; font-size: 11px; color: rgb(107 114 128); }
+  .code-head button { border-radius: .3rem; padding: .1rem .5rem; color: rgb(156 163 175); }
+  .code-head button:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .code-block pre { overflow-x: auto; padding: .9rem 1rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; line-height: 1.65; color: rgb(229 231 235); }
+</style>
+
+<script>
+  import { sha3_256 } from '@noble/hashes/sha3.js';
+
+  const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+
+  // Tabs (the hash keeps the tab across reloads and links)
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.tab-btn'));
+  function showTab(id: string, scroll = false) {
+    if (!document.getElementById(`tab-${id}`)) return false;
+    for (const b of tabs) {
+      const on = b.dataset.tab === id;
+      b.classList.toggle('border-electric', on);
+      b.classList.toggle('text-electric', on);
+      b.classList.toggle('border-transparent', !on);
+      b.classList.toggle('text-gray-500', !on);
+    }
+    document.querySelectorAll<HTMLElement>('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${id}`));
+    if (scroll) window.scrollTo({ top: 0 });
+    return true;
+  }
+  tabs.forEach((b) =>
+    b.addEventListener('click', () => {
+      showTab(b.dataset.tab!);
+      history.replaceState(null, '', `#${b.dataset.tab}`);
+    }),
+  );
+  document.querySelectorAll<HTMLElement>('[data-tab-link]').forEach((a) =>
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      showTab(a.dataset.tabLink!);
+      history.replaceState(null, '', `#${a.dataset.tabLink}`);
+    }),
+  );
+  function fromHash() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    if (!h) return;
+    if (showTab(h)) return;
+    // a README heading, example or API anchor: open the tab that holds it
+    const el = document.getElementById(h);
+    const panel = el?.closest<HTMLElement>('.tab-panel');
+    if (el && panel) {
+      showTab(panel.id.replace(/^tab-/, ''));
+      el.scrollIntoView();
+    }
+  }
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+
+  // Install snippets
+  document.querySelectorAll<HTMLButtonElement>('.install-tab').forEach((b) =>
+    b.addEventListener('click', () => {
+      document.querySelectorAll<HTMLButtonElement>('.install-tab').forEach((x) => {
+        const on = x === b;
+        x.classList.toggle('bg-electric/15', on);
+        x.classList.toggle('text-electric', on);
+        x.classList.toggle('text-gray-500', !on);
+      });
+      document.querySelectorAll<HTMLElement>('.install-panel').forEach((p) => p.classList.toggle('hidden', p.dataset.installPanel !== b.dataset.install));
+    }),
+  );
+
+  // Copy buttons
+  async function copy(button: HTMLElement, text: string) {
+    await navigator.clipboard.writeText(text);
+    const orig = button.textContent;
+    button.textContent = 'Copied!';
+    setTimeout(() => (button.textContent = orig), 1400);
+  }
+  document.querySelectorAll<HTMLElement>('.copy-btn').forEach((b) => b.addEventListener('click', () => copy(b, b.dataset.copy ?? '')));
+  document.querySelectorAll<HTMLElement>('.copy-code').forEach((b) =>
+    b.addEventListener('click', () => copy(b, b.closest('.code-block')?.querySelector('pre')?.textContent ?? '')),
+  );
+
+  // Verify files: download each from GitHub, SHA3-256 it, compare to the signed hash
+  const data = JSON.parse(document.getElementById('tool-files')?.textContent ?? '{"files":[]}') as {
+    files: { name: string; hash: string; raw: string }[];
+  };
+  const verifyBtn = document.getElementById('verify-files') as HTMLButtonElement | null;
+  const summary = document.getElementById('verify-summary');
+  verifyBtn?.addEventListener('click', async () => {
+    verifyBtn.disabled = true;
+    let ok = 0, bad = 0, failed = 0, done = 0;
+    const rows = new Map(Array.from(document.querySelectorAll<HTMLElement>('tr[data-file]')).map((r) => [r.dataset.file!, r]));
+    const setStatus = (name: string, text: string, cls: string) => {
+      const cell = rows.get(name)?.querySelector<HTMLElement>('.file-status');
+      if (cell) {
+        cell.textContent = text;
+        cell.className = `file-status whitespace-nowrap px-4 py-2 text-[11px] ${cls}`;
+      }
+    };
+    const queue = [...data.files];
+    const worker = async () => {
+      for (let f = queue.shift(); f; f = queue.shift()) {
+        setStatus(f.name, 'checking…', 'text-gray-400');
+        try {
+          const res = await fetch(f.raw, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const digest = hex(sha3_256(new Uint8Array(await res.arrayBuffer())));
+          if (digest === f.hash) {
+            ok++;
+            setStatus(f.name, '✓ matches', 'text-quantum');
+          } else {
+            bad++;
+            setStatus(f.name, `✗ differs (${digest.slice(0, 10)}…)`, 'text-red-400');
+          }
+        } catch (err: any) {
+          failed++;
+          setStatus(f.name, `could not fetch: ${err.message}`, 'text-yellow-500');
+        }
+        verifyBtn.textContent = `Checked ${++done} of ${data.files.length}`;
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    verifyBtn.textContent = 'Verify again';
+    verifyBtn.disabled = false;
+    if (summary) {
+      summary.classList.remove('hidden');
+      if (bad === 0 && failed === 0) {
+        summary.className = 'mb-4 rounded-lg border border-quantum/20 bg-quantum/5 px-4 py-3 text-sm text-quantum';
+        summary.textContent = `All ${ok} files on GitHub match the signed SHA3-256 hashes.`;
+      } else {
+        summary.className = 'mb-4 rounded-lg border border-yellow-500/20 bg-yellow-500/5 px-4 py-3 text-sm text-yellow-300';
+        summary.textContent = `${ok} match, ${bad} differ from the signed hashes${failed ? `, ${failed} could not be fetched` : ''}. Files that differ have changed on GitHub since the registry signed them.`;
+      }
+    }
+  });
+
+  // Verify the registry signature server-side
+  const sigBtn = document.getElementById('verify-sig') as HTMLButtonElement | null;
+  const sigResult = document.getElementById('verify-sig-result');
+  sigBtn?.addEventListener('click', async () => {
+    sigBtn.disabled = true;
+    sigBtn.textContent = 'Verifying…';
+    try {
+      const res = await fetch(`/api/models/${sigBtn.dataset.slug}/verify`);
+      const j: any = await res.json();
+      sigResult?.classList.remove('hidden');
+      if (sigResult) {
+        if (j.pqc_verified) {
+          sigResult.className = 'mt-4 rounded-lg border border-quantum/20 bg-quantum/5 px-4 py-3 text-sm text-quantum';
+          const sig = j.pqc_signatures?.[0];
+          sigResult.textContent = `Valid ${sig?.algorithm ?? 'ML-DSA'} signature from ${sig?.signer_did ?? 'the registry'} over ${j.file_integrity?.total_files ?? 0} files.`;
+        } else {
+          sigResult.className = 'mt-4 rounded-lg border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300';
+          sigResult.textContent = j.error || 'The signature did not verify.';
+        }
+      }
+    } catch {
+      if (sigResult) {
+        sigResult.classList.remove('hidden');
+        sigResult.textContent = 'Verification request failed.';
+      }
+    } finally {
+      sigBtn.disabled = false;
+      sigBtn.textContent = 'Verify again';
+    }
+  });
+</script>
